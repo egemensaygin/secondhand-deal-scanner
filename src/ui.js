@@ -59,7 +59,7 @@
     const fab = document.createElement('button');
     fab.id = 'dp-fab';
     fab.innerHTML = '🛍️ Fırsat Tarayıcı';
-    document.body.appendChild(fab);
+    document.documentElement.appendChild(fab);
 
     const root = document.createElement('div');
     root.id = 'dp-root';
@@ -209,7 +209,7 @@
         <div class="dp-modal" id="dp-modal"></div>
       </div>
     `);
-    document.body.appendChild(root);
+    document.documentElement.appendChild(root);
 
     $('dp-q').value = state.api.text;
     return { fab, root };
