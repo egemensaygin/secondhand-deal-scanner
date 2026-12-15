@@ -61,7 +61,7 @@
   function setScanningUI(active, msg = '') {
     state.scanning = active;
     $('dp-stop-btn').style.display = active ? 'inline-block' : 'none';
-    ['dp-search-btn', 'dp-scan5-btn', 'dp-scan25-btn', 'dp-apply-api', 'dp-more1', 'dp-more5', 'dp-more15']
+    ['dp-search-btn', 'dp-scan5-btn', 'dp-scan25-btn', 'dp-slice-btn', 'dp-apply-api', 'dp-more1', 'dp-more5', 'dp-more15']
       .forEach(id => { $(id).disabled = active; });
     $('dp-progress').textContent = msg;
   }
@@ -442,7 +442,78 @@
     }
   });
 
+  async function loadSlicedScan() {
+    if (state.scanning) return;
+    syncApiInputs();
+    state.items = [];
+    state.seenIds.clear();
+    state.nextPage = 0;
+    state.hasMore = false;
+    $('dp-grid-wrap').scrollTop = 0;
+    state.stopRequested = false;
+
+    const slices = [
+      ['0', '250'],
+      ['250', '500'],
+      ['500', '1000'],
+      ['1000', '2500'],
+      ['2500', '']
+    ];
+
+    setScanningUI(true, 'Fiyat dilimli tarama başlatılıyor...');
+    try {
+      for (const [minP, maxP] of slices) {
+        if (state.stopRequested) break;
+        const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
+        for (let page = 0; page < 3; page++) {
+          if (state.stopRequested) break;
+          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/3)... (${state.items.length} ürün)`;
+          const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
+            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+          });
+          const products = Array.isArray(data?.products) ? data.products : [];
+          for (const raw of products) {
+            if (!state.seenIds.has(raw.id)) {
+              state.seenIds.add(raw.id);
+              const enriched = SDS.analyzer.enrichProduct(raw);
+              const saved = state.savedMap.get(raw.id);
+              if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
+                enriched._priceDroppedFrom = saved._finalPrice;
+              }
+              state.items.push(enriched);
+            }
+          }
+          SDS.analyzer.computeDealScores(state.items);
+          SDS.ui.updateDynamicFacets(state);
+          SDS.ui.render(state);
+          if (!data?.pageInfo?.hasNext || !products.length) break;
+          await SDS.api.sleep(320);
+        }
+      }
+      $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
+    } catch (err) {
+      $('dp-progress').textContent = `Hata: ${err.message}`;
+    } finally {
+      setScanningUI(false, $('dp-progress').textContent);
+    }
+  }
+
+  $('dp-slice-btn').addEventListener('click', loadSlicedScan);
+
   document.addEventListener('keydown', (e) => {
+    if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
+      const imgs = (state.modalItem.images?.length ? state.modalItem.images : [state.modalItem._thumb]).filter(Boolean);
+      if (e.key === 'ArrowRight' && imgs.length > 1) {
+        state.modalImgIdx = (state.modalImgIdx + 1) % imgs.length;
+        SDS.ui.renderModal(state);
+        return;
+      }
+      if (e.key === 'ArrowLeft' && imgs.length > 1) {
+        state.modalImgIdx = (state.modalImgIdx - 1 + imgs.length) % imgs.length;
+        SDS.ui.renderModal(state);
+        return;
+      }
+    }
     if (e.key === 'Escape') {
       if ($('dp-modal-bg').classList.contains('open')) SDS.ui.closeModal(state);
       else if (state.open) { state.open = false; root.classList.remove('open'); }

@@ -55,6 +55,7 @@
         <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (120 ürün)</button>
         <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat Tara (300)</button>
         <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin Tara (1500)</button>
+        <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli Tara</button>
         <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
         <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
         <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
