@@ -1,0 +1,9 @@
+# Local reference / raw HTML dumps
+dolap.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
