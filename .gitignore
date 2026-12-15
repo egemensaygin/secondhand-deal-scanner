@@ -1,6 +1,9 @@
 # Local reference / raw HTML dumps
 dolap.md
 
+# Build output
+dist/
+
 # OS / Editor
 .DS_Store
 Thumbs.db
