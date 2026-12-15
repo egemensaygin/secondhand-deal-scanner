@@ -1,25 +1,47 @@
 # Secondhand Deal Scanner
 
-An independent, unofficial Chrome/Chromium (Manifest V3) browser extension that enhances desktop browsing on supported secondhand fashion marketplaces by removing pagination limits and adding advanced deal, discount, and keyword filtering.
+Desteklenen ikinci el moda platformlarında masaüstü tarayıcı deneyimini iyileştiren; sayfa/ürün sınırlarını kaldıran, gerçek indirimleri analiz eden ve gelişmiş fırsat filtreleri sunan **bağımsız ve resmi olmayan (unofficial)** Chrome / Edge / Firefox (Manifest V3) tarayıcı eklentisi.
 
-## Features
+## Öne Çıkan Özellikler
 
-- **Extended Listing Scan:** Bypasses default page/item display limits to scan deeper search results.
-- **Advanced Filtering:** Filter by minimum discount percentage, flash deals, coupons, free shipping, biddable items, and condition.
-- **Keyword & Exclusion Controls:** Quickly filter or hide boosted/defected listings.
-- **Saved Items:** Bookmark interesting deals locally via `localStorage`.
+- **Genişletilmiş & Dilimli Tarama:** Tek sorgudaki varsayılan ürün/sayfa sınırlarını aşmak için çoklu sayfa tarama (`300` / `1500` ürün) ve otomatik fiyat dilimleme (`🔪 Dilimli Tara`).
+- **Gerçek İndirim & Fırsat Analizi:** "Çok Al Az Öde" gibi kampanya etiketlerini gerçek fiyat düşüşlerinden ayırır; çekilen ürünlerin medyan fiyatına göre **Piyasa Altı Fırsat Skoru** hesaplar.
+- **Şüpheli İlan & Satıcı Kara Listesi:** Başlık veya açıklamada platform dışı iletişim (WhatsApp, IBAN, elden teslim vb.) içeren ilanları işaretler ve tek tıkla gizler; istenmeyen satıcıları kalıcı olarak kara listeye alır.
+- **Dinamik & Kayıtlı Filtreler:** Çekilen ilanlardan otomatik Marka, Renk ve Beden filtreleri üretir; sık kullandığınız arama + filtre kombinasyonlarını tek tıkla kaydedip geri yüklemenizi sağlar.
+- **Tablo Görünümü & QR Kod:** Kart görünümü ile kompakt karşılaştırma tablosu arasında geçiş yapabilir, önizleme penceresindeki sıfır bağımlılıklı QR kod ile ilanı anında mobil uygulamada açabilirsiniz.
+- **Kalıcı Favori Arşivi & Fiyat Düşüşü Takibi:** Kaydettiğiniz ürünlerin fiyatını saklar; sonraki taramalarda fiyatı düşen ürünleri `📉 Düştü` rozetiyle vurgular.
+- **Canlı İlan Alarmı & CSV Dışa Aktarım:** Seçili aramayı 60 saniyede bir kontrol ederek yeni ilanlarda masaüstü bildirimi gönderir; filtrelenmiş sonuçları tek tıkla CSV olarak indirir.
 
-## Installation (Developer Mode)
+## Kurulum (Geliştirici Modu)
 
-1. Clone or download this repository.
-2. Open `chrome://extensions/` in Chrome or any Chromium-based browser.
-3. Enable **Developer mode** in the top-right corner.
-4. Click **Load unpacked** and select the project directory.
+### Chrome / Edge / Brave / Opera (Chromium)
+1. Bu depoyu indirin (`Code` → `Download ZIP` veya `git clone https://github.com/egemensaygin/secondhand-deal-scanner.git`).
+2. Tarayıcınızda `chrome://extensions/` (Edge için `edge://extensions/`) adresine gidin.
+3. Sağ üst köşeden **Geliştirici modu (Developer mode)** anahtarını açın.
+4. **Paketlenmemiş öğe yükle (Load unpacked)** butonuna tıklayın ve proje klasörünü seçin.
+5. Desteklenen siteyi açtığınızda sağ alt köşede **🛍️ Fırsat Tarayıcı** butonu görünecektir.
 
-## Disclaimer
+### Güncelleme
+Depoyu güncelledikten (`git pull`) sonra `chrome://extensions/` sayfasında eklenti kartındaki **Yenile (↻)** ikonuna tıklamanız ve açık sekmeyi yenilemeniz (`F5`) yeterlidir.
 
-This project is an **independent, unofficial** browser extension created for personal productivity and educational purposes. It is not affiliated with, endorsed by, or connected to any marketplace brand or company. All trademarks belong to their respective owners.
+## Proje Yapısı
 
-## License
+```text
+├── manifest.json      # Manifest V3 yapılandırması (Chrome/Edge/Firefox uyumlu)
+├── content.js         # Ana giriş noktası, SPA URL takibi ve olay yönetimi
+└── src/
+    ├── api.js         # İstek yönetimi ve adaptif 429 hız limiti koruması
+    ├── analyzer.js    # İndirim, medyan fırsat skoru ve şüpheli ilan analizi
+    ├── storage.js     # Kalıcı favori arşivi, kara liste ve kayıtlı aramalar
+    ├── qrcode.js      # Sıfır bağımlılıklı (zero-dependency) SVG QR kod üreticisi
+    ├── ui.js          # Artımlı DOM render, tablo/kart görünümü ve önizleme modalı
+    └── styles.css     # Arayüz stilleri
+```
 
-This project is licensed under the [MIT License](LICENSE).
+## Sorumluluk Reddi (Disclaimer)
+
+Bu proje kişisel verimlilik ve eğitim amaçlı geliştirilmiş **bağımsız, resmi olmayan** bir tarayıcı eklentisidir. Herhangi bir e-ticaret veya ikinci el platformu ile resmi bir bağı, ortaklığı veya onayı bulunmamaktadır. Tüm ticari markalar ilgili hak sahiplerine aittir. Eklenti hiçbir kullanıcı verisini harici sunuculara göndermez; tüm veriler yalnızca tarayıcınızın yerel depolamasında (`localStorage`) tutulur.
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
