@@ -12,7 +12,18 @@ Desteklenen ikinci el moda platformlarında masaüstü tarayıcı deneyimini iyi
 - **Kalıcı Favori Arşivi & Fiyat Düşüşü Takibi:** Kaydettiğiniz ürünlerin fiyatını saklar; sonraki taramalarda fiyatı düşen ürünleri `📉 Düştü` rozetiyle vurgular.
 - **Canlı İlan Alarmı & CSV Dışa Aktarım:** Seçili aramayı 60 saniyede bir kontrol ederek yeni ilanlarda masaüstü bildirimi gönderir; filtrelenmiş sonuçları tek tıkla CSV olarak indirir.
 
-## Kurulum (Geliştirici Modu)
+## Kurulum
+
+### 1. Greasy Fork (Tüm Tarayıcılar — Önerilen & Anında Kurulum)
+Chrome, Edge, Firefox, Opera, Brave ve Safari kullanıcıları Tampermonkey veya Violentmonkey üzerinden tek tıkla kurabilir:
+- **[Greasy Fork Sayfası (Secondhand Deal Scanner)](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** → **"Bu scripti kur"** butonuna tıklayın.
+  *(Not: Opera/Chrome'da Tampermonkey uzantı ayarlarından "Kullanıcı komut dosyalarına izin ver" seçeneğinin açık olması gerekir.)*
+
+### 2. Tarayıcı Mağazaları & Releases
+- **GitHub Releases:** [v1.4.0 Sürümü](https://github.com/egemensaygin/secondhand-deal-scanner/releases/tag/v1.4.0)
+- **Firefox Add-ons (AMO) & Opera Add-ons:** İnceleme/moderasyon sürecindedir; onaylandığında doğrudan mağaza üzerinden kurulabilecektir.
+
+### 3. Geliştirici Modu (Manuel Kurulum)
 
 ### Chrome / Edge / Brave / Opera (Chromium)
 1. Bu depoyu indirin (`Code` → `Download ZIP` veya `git clone https://github.com/egemensaygin/secondhand-deal-scanner.git`).
