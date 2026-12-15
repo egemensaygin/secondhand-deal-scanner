@@ -2,16 +2,6 @@
 
 Desteklenen ikinci el moda platformlarında masaüstü tarayıcı deneyimini iyileştiren; sayfa/ürün sınırlarını kaldıran, gerçek indirimleri analiz eden ve gelişmiş fırsat filtreleri sunan **bağımsız ve resmi olmayan (unofficial)** Chrome / Edge / Firefox (Manifest V3) tarayıcı eklentisi.
 
-## Öne Çıkan Özellikler
-
-- **Genişletilmiş & Dilimli Tarama:** Tek sorgudaki varsayılan ürün/sayfa sınırlarını aşmak için çoklu sayfa tarama (`300` / `1500` ürün) ve otomatik fiyat dilimleme (`🔪 Dilimli Tara`).
-- **Gerçek İndirim & Fırsat Analizi:** "Çok Al Az Öde" gibi kampanya etiketlerini gerçek fiyat düşüşlerinden ayırır; çekilen ürünlerin medyan fiyatına göre **Piyasa Altı Fırsat Skoru** hesaplar.
-- **Şüpheli İlan & Satıcı Kara Listesi:** Başlık veya açıklamada platform dışı iletişim (WhatsApp, IBAN, elden teslim vb.) içeren ilanları işaretler ve tek tıkla gizler; istenmeyen satıcıları kalıcı olarak kara listeye alır.
-- **Dinamik & Kayıtlı Filtreler:** Çekilen ilanlardan otomatik Marka, Renk ve Beden filtreleri üretir; sık kullandığınız arama + filtre kombinasyonlarını tek tıkla kaydedip geri yüklemenizi sağlar.
-- **Tablo Görünümü & QR Kod:** Kart görünümü ile kompakt karşılaştırma tablosu arasında geçiş yapabilir, önizleme penceresindeki sıfır bağımlılıklı QR kod ile ilanı anında mobil uygulamada açabilirsiniz.
-- **Kalıcı Favori Arşivi & Fiyat Düşüşü Takibi:** Kaydettiğiniz ürünlerin fiyatını saklar; sonraki taramalarda fiyatı düşen ürünleri `📉 Düştü` rozetiyle vurgular.
-- **Canlı İlan Alarmı & CSV Dışa Aktarım:** Seçili aramayı 60 saniyede bir kontrol ederek yeni ilanlarda masaüstü bildirimi gönderir; filtrelenmiş sonuçları tek tıkla CSV olarak indirir.
-
 ## Kurulum
 
 ### 1. Greasy Fork (Tüm Tarayıcılar — Önerilen & Anında Kurulum)
@@ -25,15 +15,25 @@ Chrome, Edge, Firefox, Opera, Brave ve Safari kullanıcıları Tampermonkey veya
 
 ### 3. Geliştirici Modu (Manuel Kurulum)
 
-### Chrome / Edge / Brave / Opera (Chromium)
+#### Chrome / Edge / Brave / Opera (Chromium)
 1. Bu depoyu indirin (`Code` → `Download ZIP` veya `git clone https://github.com/egemensaygin/secondhand-deal-scanner.git`).
 2. Tarayıcınızda `chrome://extensions/` (Edge için `edge://extensions/`) adresine gidin.
 3. Sağ üst köşeden **Geliştirici modu (Developer mode)** anahtarını açın.
 4. **Paketlenmemiş öğe yükle (Load unpacked)** butonuna tıklayın ve proje klasörünü seçin.
 5. Desteklenen siteyi açtığınızda sağ alt köşede **🛍️ Fırsat Tarayıcı** butonu görünecektir.
 
-### Güncelleme
+#### Güncelleme
 Depoyu güncelledikten (`git pull`) sonra `chrome://extensions/` sayfasında eklenti kartındaki **Yenile (↻)** ikonuna tıklamanız ve açık sekmeyi yenilemeniz (`F5`) yeterlidir.
+
+## Öne Çıkan Özellikler
+
+- **Genişletilmiş & Dilimli Tarama:** Tek sorgudaki varsayılan ürün/sayfa sınırlarını aşmak için çoklu sayfa tarama (`300` / `1500` ürün) ve otomatik fiyat dilimleme (`🔪 Dilimli Tara`).
+- **Gerçek İndirim & Fırsat Analizi:** "Çok Al Az Öde" gibi kampanya etiketlerini gerçek fiyat düşüşlerinden ayırır; çekilen ürünlerin medyan fiyatına göre **Piyasa Altı Fırsat Skoru** hesaplar.
+- **Şüpheli İlan & Satıcı Kara Listesi:** Başlık veya açıklamada platform dışı iletişim (WhatsApp, IBAN, elden teslim vb.) içeren ilanları işaretler ve tek tıkla gizler; istenmeyen satıcıları kalıcı olarak kara listeye alır.
+- **Dinamik & Kayıtlı Filtreler:** Çekilen ilanlardan otomatik Marka, Renk ve Beden filtreleri üretir; sık kullandığınız arama + filtre kombinasyonlarını tek tıkla kaydedip geri yüklemenizi sağlar.
+- **Tablo Görünümü & QR Kod:** Kart görünümü ile kompakt karşılaştırma tablosu arasında geçiş yapabilir, önizleme penceresindeki sıfır bağımlılıklı QR kod ile ilanı anında mobil uygulamada açabilirsiniz.
+- **Kalıcı Favori Arşivi & Fiyat Düşüşü Takibi:** Kaydettiğiniz ürünlerin fiyatını saklar; sonraki taramalarda fiyatı düşen ürünleri `📉 Düştü` rozetiyle vurgular.
+- **Canlı İlan Alarmı & CSV Dışa Aktarım:** Seçili aramayı 60 saniyede bir kontrol ederek yeni ilanlarda masaüstü bildirimi gönderir; filtrelenmiş sonuçları tek tıkla CSV olarak indirir.
 
 ## Proje Yapısı
 
