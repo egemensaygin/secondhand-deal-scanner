@@ -11,6 +11,8 @@
 
   const state = {
     open: false,
+    viewMode: 'grid',
+    watchTimer: null,
     items: [],
     seenIds: new Set(),
     savedMap: SDS.storage.loadSavedMap(),
@@ -246,6 +248,66 @@
   $('dp-more15').addEventListener('click', () => loadPages(15, false));
   $('dp-stop-btn').addEventListener('click', () => { state.stopRequested = true; });
   $('dp-csv-btn').addEventListener('click', exportCSV);
+
+  $('dp-view-btn').addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'grid' ? 'table' : 'grid';
+    $('dp-view-btn').textContent = state.viewMode === 'grid' ? '📋 Tablo' : '🗂️ Kart';
+    SDS.ui.render(state);
+  });
+
+  $('dp-watch-btn').addEventListener('click', async () => {
+    const btn = $('dp-watch-btn');
+    if (state.watchTimer) {
+      clearInterval(state.watchTimer);
+      state.watchTimer = null;
+      btn.classList.remove('dp-btn-active');
+      btn.textContent = '🔔 Alarm';
+      $('dp-progress').textContent = 'Canlı ilan alarmı durduruldu.';
+      return;
+    }
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
+
+    syncApiInputs();
+    btn.classList.add('dp-btn-active');
+    btn.textContent = '🔔 Alarm Açık';
+    $('dp-progress').textContent = 'Canlı alarm aktif (60sn aralıkla kontrol ediliyor)...';
+
+    state.watchTimer = setInterval(async () => {
+      if (state.scanning) return;
+      try {
+        const watchApi = { ...state.api, order: 'NEWEST' };
+        const data = await SDS.api.fetchPage(watchApi, 0);
+        const products = Array.isArray(data?.products) ? data.products : [];
+        let newCount = 0;
+        const newlyAdded = [];
+        for (const raw of products) {
+          if (!state.seenIds.has(raw.id)) {
+            state.seenIds.add(raw.id);
+            const enriched = SDS.analyzer.enrichProduct(raw);
+            state.items.unshift(enriched);
+            newlyAdded.push(enriched);
+            newCount++;
+          }
+        }
+        if (newCount > 0) {
+          SDS.analyzer.computeDealScores(state.items);
+          SDS.ui.updateDynamicFacets(state);
+          SDS.ui.render(state);
+          $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(`${newCount} yeni ilan bulundu!`, {
+              body: newlyAdded[0]?.title || 'Yeni ilanlar listeye eklendi.'
+            });
+          }
+        }
+      } catch (_) {
+        // Ignore transient background poll errors
+      }
+    }, 60000);
+  });
 
   $('dp-q').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { syncApiInputs(); loadPages(2, true); }

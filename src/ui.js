@@ -56,6 +56,8 @@
         <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat Tara (300)</button>
         <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin Tara (1500)</button>
         <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
+        <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
+        <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
         <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
         <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
       </div>
@@ -226,11 +228,42 @@
     `;
   }
 
+  function renderTableRowHTML(p, savedMap) {
+    const { esc, formatTL } = SDS.analyzer;
+    const isSaved = savedMap.has(p.id);
+    return `
+      <tr data-id="${p.id}">
+        <td><img class="dp-table-thumb" data-open="${p.id}" src="${esc(p._thumb)}" loading="lazy" alt="" /></td>
+        <td>
+          <div style="font-size:11px;font-weight:700;color:#64748b;">${esc(p.brand?.title || '-')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
+          <div style="font-weight:600;color:#0f172a;cursor:pointer;max-width:280px;" data-open="${p.id}">${esc(p.title)}</div>
+        </td>
+        <td>
+          <b style="color:#dc2626;">${formatTL(p._finalPrice)}</b>
+          ${p._discountPct > 0 ? `<div style="font-size:11px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</div>` : ''}
+        </td>
+        <td>${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : '-'}</td>
+        <td>${p._belowMedianPct >= 25 ? `<span class="dp-badge dp-b-deal">-%${p._belowMedianPct}</span>` : '-'}</td>
+        <td style="white-space:nowrap;">❤️ ${p._likes} &nbsp; 🛒 ${p._baskets} &nbsp; 👁️ ${p._views}</td>
+        <td>@${esc(p.owner?.nickname || '-')}</td>
+        <td style="white-space:nowrap;">
+          <button class="dp-btn" style="padding:4px 8px;font-size:12px;" data-save="${p.id}">${isSaved ? '★' : '☆'}</button>
+          <a class="dp-btn dp-btn-primary" style="padding:4px 8px;font-size:12px;text-decoration:none;" href="${esc(p._url)}" target="_blank" rel="noopener">Git ↗</a>
+        </td>
+      </tr>
+    `;
+  }
+
   function appendNextChunk(state) {
     if (renderedCount >= currentFiltered.length) return;
-    const grid = $('dp-grid');
     const slice = currentFiltered.slice(renderedCount, renderedCount + CHUNK_SIZE);
-    grid.insertAdjacentHTML('beforeend', slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
+    if (state.viewMode === 'table') {
+      const tbody = $('dp-tbody');
+      if (tbody) tbody.insertAdjacentHTML('beforeend', slice.map(p => renderTableRowHTML(p, state.savedMap)).join(''));
+    } else {
+      const grid = $('dp-grid');
+      grid.insertAdjacentHTML('beforeend', slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
+    }
     renderedCount += slice.length;
   }
 
@@ -286,10 +319,27 @@
     grid.innerHTML = '';
 
     if (!filtered.length) {
+      grid.className = 'dp-grid';
       grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
         ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat Tara" butonuna tıkla.'}
       </div>`;
       return;
+    }
+
+    if (state.viewMode === 'table') {
+      grid.className = 'dp-table-wrap';
+      grid.innerHTML = `
+        <table class="dp-table">
+          <thead>
+            <tr>
+              <th>Görsel</th><th>Ürün</th><th>Fiyat</th><th>İndirim</th><th>Piyasa Altı</th><th>Etkileşim</th><th>Satıcı</th><th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="dp-tbody"></tbody>
+        </table>
+      `;
+    } else {
+      grid.className = 'dp-grid';
     }
 
     appendNextChunk(state);
@@ -340,6 +390,11 @@
         </div>
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+
+        ${SDS.qrcode ? `<div class="dp-qr-box">
+          <div>${SDS.qrcode.toSVG(p._url, 84)}</div>
+          <div><b>Mobilde Aç (QR)</b><br/>Telefon kamerasıyla okutup ilanı doğrudan Dolap uygulamasında açabilirsin.</div>
+        </div>` : ''}
 
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
           <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
