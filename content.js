@@ -122,7 +122,7 @@
         }
 
         state.nextPage = page + 1;
-        state.hasMore = Boolean(pageInfo.hasNext) && products.length > 0;
+        state.hasMore = pageInfo.hasNext !== false && products.length > 0;
 
         SDS.analyzer.computeDealScores(state.items);
         $('dp-export-json').addEventListener('click', () => {
