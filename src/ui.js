@@ -158,6 +158,11 @@
           </div>
 
           <button id="dp-reset-local" class="dp-btn">Yerel Filtreleri Sıfırla</button>
+          <div class="dp-row">
+            <button id="dp-export-json" class="dp-btn" style="font-size:11.5px;">💾 Yedekle (JSON)</button>
+            <button id="dp-import-json" class="dp-btn" style="font-size:11.5px;">📂 Yükle</button>
+            <input id="dp-import-file" type="file" accept="application/json" style="display:none;" />
+          </div>
         </aside>
 
         <main class="dp-main">

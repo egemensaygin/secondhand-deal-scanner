@@ -119,6 +119,34 @@
     }
   }
 
+  function exportBackup() {
+    const savedObj = {};
+    loadSavedMap().forEach((v, k) => { savedObj[String(k)] = v; });
+    return JSON.stringify({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      savedItems: savedObj,
+      blockedSellers: [...loadBlockedSellers()],
+      savedSearches: loadSavedSearches()
+    }, null, 2);
+  }
+
+  function importBackup(jsonText) {
+    const data = JSON.parse(jsonText);
+    if (!data || typeof data !== 'object') throw new Error('Geçersiz yedek dosyası.');
+    if (data.savedItems && typeof data.savedItems === 'object') {
+      const map = new Map();
+      Object.entries(data.savedItems).forEach(([k, v]) => map.set(Number(k), v));
+      saveSavedMap(map);
+    }
+    if (Array.isArray(data.blockedSellers)) {
+      saveBlockedSellers(new Set(data.blockedSellers.map(s => String(s).toLowerCase())));
+    }
+    if (Array.isArray(data.savedSearches)) {
+      saveSavedSearches(data.savedSearches);
+    }
+  }
+
   SDS.storage = {
     loadSavedMap,
     saveSavedMap,
@@ -126,6 +154,8 @@
     loadBlockedSellers,
     saveBlockedSellers,
     loadSavedSearches,
-    saveSavedSearches
+    saveSavedSearches,
+    exportBackup,
+    importBackup
   };
 })();
