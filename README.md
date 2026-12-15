@@ -5,9 +5,10 @@ Desteklenen ikinci el moda platformlarında masaüstü tarayıcı deneyimini iyi
 ## Kurulum
 
 ### 1. Greasy Fork (Tüm Tarayıcılar — Önerilen & Anında Kurulum)
-Chrome, Edge, Firefox, Opera, Brave ve Safari kullanıcıları Tampermonkey veya Violentmonkey üzerinden tek tıkla kurabilir:
-- **[Greasy Fork Sayfası (Secondhand Deal Scanner)](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** → **"Bu scripti kur"** butonuna tıklayın.
-  *(Not: Opera/Chrome'da Tampermonkey uzantı ayarlarından "Kullanıcı komut dosyalarına izin ver" seçeneğinin açık olması gerekir.)*
+Chrome, Edge, Firefox, Opera, Brave ve Safari kullanıcıları şu 3 adımla anında kurabilir:
+1. Tarayıcınızda kullanıcı betiği yöneticisi yoksa önce **[Tampermonkey](https://www.tampermonkey.net/)** (veya **Violentmonkey**) eklentisini tarayıcınıza kurun.
+2. *(Chrome / Opera / Edge için)* Tarayıcı uzantıları (`chrome://extensions` veya `opera://extensions`) sayfasından Tampermonkey → **Ayrıntılar** içine girip **"Kullanıcı komut dosyalarına izin ver"** seçeneğini açın.
+3. **[Greasy Fork Sayfası (Secondhand Deal Scanner)](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** üzerinden **"Bu scripti kur"** butonuna tıklayın ve açılan ekranda **Yükle** deyin.
 
 ### 2. Tarayıcı Mağazaları & Releases
 - **GitHub Releases:** [v1.4.0 Sürümü](https://github.com/egemensaygin/secondhand-deal-scanner/releases/tag/v1.4.0)
