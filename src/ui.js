@@ -30,6 +30,28 @@
   let observer = null;
 
   const $ = (id) => document.getElementById(id);
+  const parser = new DOMParser();
+
+  function toFragment(html, isTableRow = false) {
+    const wrapped = isTableRow ? `<table><tbody>${html}</tbody></table>` : html;
+    const doc = parser.parseFromString(wrapped, 'text/html');
+    const source = isTableRow ? doc.querySelector('tbody') : doc.body;
+    const frag = document.createDocumentFragment();
+    while (source && source.firstChild) {
+      frag.appendChild(source.firstChild);
+    }
+    return frag;
+  }
+
+  function setHTML(el, html) {
+    if (!el) return;
+    el.replaceChildren(toFragment(html, el.tagName === 'TBODY'));
+  }
+
+  function appendHTML(el, html) {
+    if (!el) return;
+    el.appendChild(toFragment(html, el.tagName === 'TBODY'));
+  }
 
   function buildShell(state) {
     ['dp-fab', 'dp-root'].forEach(id => document.getElementById(id)?.remove());
@@ -41,7 +63,7 @@
 
     const root = document.createElement('div');
     root.id = 'dp-root';
-    root.innerHTML = `
+    setHTML(root, `
       <div class="dp-topbar">
         <div class="dp-brand">Deal Scanner <span>PRO</span></div>
         <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
@@ -186,7 +208,7 @@
       <div class="dp-modal-bg" id="dp-modal-bg">
         <div class="dp-modal" id="dp-modal"></div>
       </div>
-    `;
+    `);
     document.body.appendChild(root);
 
     $('dp-q').value = state.api.text;
@@ -279,10 +301,10 @@
     const slice = currentFiltered.slice(renderedCount, renderedCount + CHUNK_SIZE);
     if (state.viewMode === 'table') {
       const tbody = $('dp-tbody');
-      if (tbody) tbody.insertAdjacentHTML('beforeend', slice.map(p => renderTableRowHTML(p, state.savedMap)).join(''));
+      if (tbody) appendHTML(tbody, slice.map(p => renderTableRowHTML(p, state.savedMap)).join(''));
     } else {
       const grid = $('dp-grid');
-      grid.insertAdjacentHTML('beforeend', slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
+      appendHTML(grid, slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
     }
     renderedCount += slice.length;
   }
@@ -308,8 +330,8 @@
     const fill = (id, list, current, defaultLabel) => {
       const el = $(id);
       if (!el) return;
-      el.innerHTML = `<option value="">${defaultLabel}</option>` +
-        list.slice(0, 60).map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join('');
+      setHTML(el, `<option value="">${defaultLabel}</option>` +
+        list.slice(0, 60).map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join(''));
       el.value = current || '';
     };
     fill('dp-f-brand', facets.brands, state.local.brand, 'Tüm Markalar');
@@ -320,8 +342,8 @@
     const ssEl = $('dp-saved-searches');
     if (ssEl && Array.isArray(state.savedSearches)) {
       const cur = ssEl.value;
-      ssEl.innerHTML = `<option value="">Kayıtlı arama seç (${state.savedSearches.length})</option>` +
-        state.savedSearches.map((s, idx) => `<option value="${idx}">${esc(s.name)}</option>`).join('');
+      setHTML(ssEl, `<option value="">Kayıtlı arama seç (${state.savedSearches.length})</option>` +
+        state.savedSearches.map((s, idx) => `<option value="${idx}">${esc(s.name)}</option>`).join(''));
       ssEl.value = cur;
     }
   }
@@ -332,30 +354,30 @@
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
     const flashCount = state.items.filter(p => p.isFlashSale).length;
 
-    $('dp-stats').innerHTML = `
+    setHTML($('dp-stats'), `
       <span class="dp-pill">Çekilen: <b>${state.items.length}</b> / ${state.totalCount ? state.totalCount.toLocaleString('tr-TR') + '+' : '?'}</span>
       <span class="dp-pill dp-pill-green">Gösterilen: <b>${filtered.length}</b></span>
       <span class="dp-pill dp-pill-red">Gerçek İndirim: <b>${realDiscCount}</b> (Toplam Kampanya: ${promoCount})</span>
       ${flashCount ? `<span class="dp-pill">⚡ Flash: <b>${flashCount}</b></span>` : ''}
       <span>Sayfa: ${state.nextPage}${state.totalPages ? '/' + state.totalPages : ''}</span>
-    `;
+    `);
 
     const grid = $('dp-grid');
     currentFiltered = filtered;
     renderedCount = 0;
-    grid.innerHTML = '';
+    grid.replaceChildren();
 
     if (!filtered.length) {
       grid.className = 'dp-grid';
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
+      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
         ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat Tara" butonuna tıkla.'}
-      </div>`;
+      </div>`);
       return;
     }
 
     if (state.viewMode === 'table') {
       grid.className = 'dp-table-wrap';
-      grid.innerHTML = `
+      setHTML(grid, `
         <table class="dp-table">
           <thead>
             <tr>
@@ -364,7 +386,7 @@
           </thead>
           <tbody id="dp-tbody"></tbody>
         </table>
-      `;
+      `);
     } else {
       grid.className = 'dp-grid';
     }
@@ -380,7 +402,7 @@
     const imgs = (p.images?.length ? p.images.map(i => i.path) : [p._thumb]).filter(Boolean);
     const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
 
-    $('dp-modal').innerHTML = `
+    setHTML($('dp-modal'), `
       <div class="dp-modal-left">
         <div class="dp-modal-main-img"><img src="${esc(activeImg)}" alt="" /></div>
         <div class="dp-modal-thumbs">
@@ -428,7 +450,7 @@
           <button id="dp-m-save" class="dp-btn">${state.savedMap.has(p.id) ? '★ Kaydedildi' : '☆ Kaydet'}</button>
         </div>
       </div>
-    `;
+    `);
   }
 
   function openModal(state, id) {
