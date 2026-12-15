@@ -5,7 +5,7 @@ $version = $manifest.version
 New-Item -ItemType Directory -Force -Path "dist" | Out-Null
 $outPath = "dist\secondhand-deal-scanner.user.js"
 
-$css = (Get-Content "src\styles.css" -Raw).Replace('`', '\`').Replace('${', '\${')
+$css = (Get-Content "src\styles.css" -Raw -Encoding UTF8).Replace('`', '\`').Replace('${', '\${')
 
 $header = @"
 // ==UserScript==
@@ -33,12 +33,12 @@ $header = @"
 
 $parts = @(
   $header,
-  (Get-Content "src\storage.js" -Raw),
-  (Get-Content "src\analyzer.js" -Raw),
-  (Get-Content "src\api.js" -Raw),
-  (Get-Content "src\qrcode.js" -Raw),
-  (Get-Content "src\ui.js" -Raw),
-  (Get-Content "content.js" -Raw)
+  (Get-Content "src\storage.js" -Raw -Encoding UTF8),
+  (Get-Content "src\analyzer.js" -Raw -Encoding UTF8),
+  (Get-Content "src\api.js" -Raw -Encoding UTF8),
+  (Get-Content "src\qrcode.js" -Raw -Encoding UTF8),
+  (Get-Content "src\ui.js" -Raw -Encoding UTF8),
+  (Get-Content "content.js" -Raw -Encoding UTF8)
 )
 
 Set-Content -Path $outPath -Value ($parts -join "`n") -Encoding UTF8
