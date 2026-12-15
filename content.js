@@ -42,7 +42,11 @@
       onlyBiddable: false,
       hideBoosted: false,
       hideDefected: false,
+      hideSuspicious: false,
       onlySaved: false,
+      brand: '',
+      color: '',
+      size: '',
       keyword: '',
       exclude: '',
       sort: 'API'
@@ -106,6 +110,8 @@
         state.nextPage = page + 1;
         state.hasMore = Boolean(pageInfo.hasNext) && products.length > 0;
 
+        SDS.analyzer.computeDealScores(state.items);
+        SDS.ui.updateDynamicFacets(state);
         SDS.ui.render(state);
 
         if (i < count - 1 && state.hasMore && !state.stopRequested) {
@@ -191,7 +197,11 @@
     state.local.onlyBiddable = $('dp-f-bid').checked;
     state.local.hideBoosted = $('dp-f-noboost').checked;
     state.local.hideDefected = $('dp-f-nodefect').checked;
+    state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
     state.local.onlySaved = $('dp-f-saved').checked;
+    state.local.brand = $('dp-f-brand').value;
+    state.local.color = $('dp-f-color').value;
+    state.local.size = $('dp-f-size').value;
     state.local.keyword = $('dp-kw').value;
     state.local.exclude = $('dp-ex').value;
     state.local.sort = $('dp-local-sort').value;
@@ -244,7 +254,8 @@
   [
     'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
     'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
-    'dp-f-saved', 'dp-kw', 'dp-ex', 'dp-local-sort'
+    'dp-f-nosuspicious', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
+    'dp-kw', 'dp-ex', 'dp-local-sort'
   ].forEach(id => {
     $(id).addEventListener('input', syncLocalInputs);
     $(id).addEventListener('change', syncLocalInputs);
@@ -252,15 +263,33 @@
 
   $('dp-reset-local').addEventListener('click', () => {
     $('dp-mindisc').value = 0;
-    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-saved']
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
+    ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
     $('dp-kw').value = '';
     $('dp-ex').value = '';
     $('dp-local-sort').value = 'API';
     syncLocalInputs();
   });
 
+  $('dp-clear-blocked').addEventListener('click', () => {
+    state.blockedSellers.clear();
+    SDS.storage.saveBlockedSellers(state.blockedSellers);
+    SDS.ui.updateDynamicFacets(state);
+    SDS.ui.render(state);
+  });
+
   $('dp-grid').addEventListener('click', (e) => {
+    const blockBtn = e.target.closest('[data-block]');
+    if (blockBtn) {
+      e.stopPropagation();
+      const nick = blockBtn.dataset.block.toLowerCase();
+      state.blockedSellers.add(nick);
+      SDS.storage.saveBlockedSellers(state.blockedSellers);
+      SDS.ui.updateDynamicFacets(state);
+      SDS.ui.render(state);
+      return;
+    }
     const saveBtn = e.target.closest('[data-save]');
     if (saveBtn) {
       e.stopPropagation();

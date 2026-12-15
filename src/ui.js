@@ -86,6 +86,7 @@
             <div class="dp-sec-title">Anlık Sıralama (Çekilenler)</div>
             <select id="dp-local-sort" class="dp-select" style="width:100%;">
               <option value="API">API Sırası</option>
+              <option value="DEAL_DESC">🔥 Piyasa Altı Fırsat</option>
               <option value="DISC_DESC">En Yüksek İndirim %</option>
               <option value="PRICE_ASC">En Düşük Fiyat</option>
               <option value="PRICE_DESC">En Yüksek Fiyat</option>
@@ -113,7 +114,25 @@
             <label class="dp-check"><input type="checkbox" id="dp-f-bid" /> <span>🤝 Teklife Açık</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Dinamik Filtreler (Çekilenler)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="dp-f-brand" class="dp-select"><option value="">Tüm Markalar</option></select>
+              <select id="dp-f-color" class="dp-select"><option value="">Tüm Renkler</option></select>
+              <select id="dp-f-size" class="dp-select"><option value="">Tüm Bedenler</option></select>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Satıcı Kara Listesi</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;">
+              <span id="dp-blocked-count">Engelli: 0 satıcı</span>
+              <button id="dp-clear-blocked" class="dp-btn" style="padding:4px 8px;font-size:11px;">Temizle</button>
+            </div>
           </div>
 
           <div>
@@ -162,6 +181,8 @@
     if (p._discountPct > 0) {
       badges.push(`<span class="dp-badge dp-b-disc">-${p._discountPct}%${p._isMultiBuy ? ' (Çok Al)' : ''}</span>`);
     }
+    if (p._belowMedianPct >= 25) badges.push(`<span class="dp-badge dp-b-deal">🔥 %${p._belowMedianPct} Piyasa Altı</span>`);
+    if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
     if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
     if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
     if (p.hasMinPriceBadge) badges.push(`<span class="dp-badge dp-b-min">En Düşük</span>`);
@@ -194,7 +215,10 @@
             ${p._bids ? `<span title="Teklif">💬 ${p._bids}</span>` : ''}
           </div>
           <div class="dp-seller-row">
-            <span>@${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}</span>
+            <span>
+              @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
+            </span>
             <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
           </div>
         </div>
@@ -223,6 +247,23 @@
     }, { root: wrap, rootMargin: '400px' });
 
     observer.observe(sentinel);
+  }
+
+  function updateDynamicFacets(state) {
+    const { esc } = SDS.analyzer;
+    const facets = SDS.analyzer.extractFacets(state.items);
+    const fill = (id, list, current, defaultLabel) => {
+      const el = $(id);
+      if (!el) return;
+      el.innerHTML = `<option value="">${defaultLabel}</option>` +
+        list.slice(0, 60).map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join('');
+      el.value = current || '';
+    };
+    fill('dp-f-brand', facets.brands, state.local.brand, 'Tüm Markalar');
+    fill('dp-f-color', facets.colors, state.local.color, 'Tüm Renkler');
+    fill('dp-f-size', facets.sizes, state.local.size, 'Tüm Bedenler');
+    const blkEl = $('dp-blocked-count');
+    if (blkEl) blkEl.textContent = `Engelli: ${state.blockedSellers.size} satıcı`;
   }
 
   function render(state) {
@@ -325,6 +366,7 @@
   SDS.ui = {
     buildShell,
     render,
+    updateDynamicFacets,
     openModal,
     renderModal,
     closeModal

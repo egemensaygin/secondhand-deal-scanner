@@ -48,6 +48,9 @@
     const isMultiBuy = /çok\s*al|az\s*öde|alana|sepette/i.test(promoLabel);
     const isRealDiscount = hasPriceDrop && !isMultiBuy;
 
+    const textBlob = `${p.title || ''} ${p.description || ''}`;
+    const isSuspicious = /\b(whatsapp|whatsap|watsap|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|iban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*teslim|dm\s*(at|den|yaz)|instagram)\b/i.test(textBlob);
+
     return {
       ...p,
       _basePrice: basePrice,
@@ -56,6 +59,9 @@
       _hasPromo: hasPriceDrop || Boolean(p.hasDiscountBadge),
       _isRealDiscount: isRealDiscount,
       _isMultiBuy: isMultiBuy,
+      _isSuspicious: isSuspicious,
+      _dealScore: 0,
+      _belowMedianPct: 0,
       _promoLabel: promoLabel,
       _url: buildProductUrl(p),
       _thumb: p.thumbnailImage?.path || p.images?.[0]?.path || '',
@@ -65,6 +71,56 @@
       _baskets: p.basketCount || 0,
       _likes: p.likeCount || 0,
       _score: p.sellerScore || 0
+    };
+  }
+
+  function computeDealScores(items) {
+    const prices = items
+      .filter(p => p._finalPrice > 0 && !p.defected && !p._isSuspicious)
+      .map(p => p._finalPrice)
+      .sort((a, b) => a - b);
+
+    if (prices.length < 4) {
+      items.forEach(p => { p._dealScore = 0; p._belowMedianPct = 0; });
+      return 0;
+    }
+
+    const mid = Math.floor(prices.length / 2);
+    const median = prices.length % 2 !== 0 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+
+    items.forEach(p => {
+      if (median > 0 && p._finalPrice > 0 && p._finalPrice < median && !p.defected && !p._isSuspicious) {
+        const belowPct = Math.round(((median - p._finalPrice) / median) * 100);
+        p._belowMedianPct = belowPct;
+        p._dealScore = belowPct + (p._isRealDiscount ? 15 : 0) + (p._freeShip ? 5 : 0);
+      } else {
+        p._belowMedianPct = 0;
+        p._dealScore = 0;
+      }
+    });
+
+    return median;
+  }
+
+  function extractFacets(items) {
+    const brands = new Map();
+    const colors = new Map();
+    const sizes = new Map();
+
+    items.forEach(p => {
+      const b = p.brand?.title?.trim();
+      if (b) brands.set(b, (brands.get(b) || 0) + 1);
+      const c = p.color?.title?.trim();
+      if (c) colors.set(c, (colors.get(c) || 0) + 1);
+      const s = p.size?.title?.trim();
+      if (s) sizes.set(s, (sizes.get(s) || 0) + 1);
+    });
+
+    const sortEntries = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
+    return {
+      brands: sortEntries(brands),
+      colors: sortEntries(colors),
+      sizes: sortEntries(sizes)
     };
   }
 
@@ -90,7 +146,11 @@
       if (f.onlyBiddable && !p.allowBidding) return false;
       if (f.hideBoosted && p.isBoosted) return false;
       if (f.hideDefected && p.defected) return false;
+      if (f.hideSuspicious && p._isSuspicious) return false;
       if (f.onlySaved && !savedMap.has(p.id)) return false;
+      if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
+      if (f.color && (p.color?.title?.trim() || '') !== f.color) return false;
+      if (f.size && (p.size?.title?.trim() || '') !== f.size) return false;
 
       if (kw || exList.length) {
         const hay = `${p.title || ''} ${p.description || ''} ${p.brand?.title || ''}`.toLocaleLowerCase('tr-TR');
@@ -101,6 +161,7 @@
     });
 
     switch (f.sort) {
+      case 'DEAL_DESC': out.sort((a, b) => b._dealScore - a._dealScore || a._finalPrice - b._finalPrice); break;
       case 'DISC_DESC': out.sort((a, b) => b._discountPct - a._discountPct || a._finalPrice - b._finalPrice); break;
       case 'PRICE_ASC': out.sort((a, b) => a._finalPrice - b._finalPrice); break;
       case 'PRICE_DESC': out.sort((a, b) => b._finalPrice - a._finalPrice); break;
@@ -119,6 +180,8 @@
     slugifyTR,
     buildProductUrl,
     enrichProduct,
+    computeDealScores,
+    extractFacets,
     filterAndSortItems
   };
 })();

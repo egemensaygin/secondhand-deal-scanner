@@ -88,6 +88,14 @@
 .dp-b-min { background: #0ea578; color: #fff; }
 .dp-b-boost { background: rgba(15,23,42,.72); color: #e2e8f0; }
 .dp-b-defect { background: #991b1b; color: #fecaca; }
+.dp-b-deal { background: #0284c7; color: #fff; }
+.dp-b-suspicious { background: #ea580c; color: #fff; }
+
+.dp-block-btn {
+  background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 11px;
+  padding: 0 4px; border-radius: 4px;
+}
+.dp-block-btn:hover { color: #ef4444; background: #fee2e2; }
 
 .dp-save-btn {
   position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 999px;
