@@ -6,6 +6,7 @@
   const SAVED_KEY = 'sds_saved_items_v1';
   const LEGACY_SAVED_KEY = 'dp_saved_ids';
   const BLOCKED_SELLERS_KEY = 'sds_blocked_sellers_v1';
+  const SAVED_SEARCHES_KEY = 'sds_saved_searches_v1';
 
   function loadSavedMap() {
     const map = new Map();
@@ -101,11 +102,30 @@
     }
   }
 
+  function loadSavedSearches() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(SAVED_SEARCHES_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveSavedSearches(list) {
+    try {
+      localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(list));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
   SDS.storage = {
     loadSavedMap,
     saveSavedMap,
     compactItemForArchive,
     loadBlockedSellers,
-    saveBlockedSellers
+    saveBlockedSellers,
+    loadSavedSearches,
+    saveSavedSearches
   };
 })();

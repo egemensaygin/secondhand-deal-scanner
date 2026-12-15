@@ -130,6 +130,17 @@
           </div>
 
           <div>
+            <div class="dp-sec-title">Kayıtlı Aramalar</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="dp-saved-searches" class="dp-select"><option value="">Kayıtlı arama seç...</option></select>
+              <div class="dp-row">
+                <button id="dp-save-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">💾 Kaydet</button>
+                <button id="dp-del-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">🗑️ Sil</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
             <div class="dp-sec-title">Satıcı Kara Listesi</div>
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;">
               <span id="dp-blocked-count">Engelli: 0 satıcı</span>
@@ -184,6 +195,9 @@
       badges.push(`<span class="dp-badge dp-b-disc">-${p._discountPct}%${p._isMultiBuy ? ' (Çok Al)' : ''}</span>`);
     }
     if (p._belowMedianPct >= 25) badges.push(`<span class="dp-badge dp-b-deal">🔥 %${p._belowMedianPct} Piyasa Altı</span>`);
+    if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
+      badges.push(`<span class="dp-badge dp-b-pricedrop">📉 Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
+    }
     if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
     if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
     if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
@@ -297,6 +311,13 @@
     fill('dp-f-size', facets.sizes, state.local.size, 'Tüm Bedenler');
     const blkEl = $('dp-blocked-count');
     if (blkEl) blkEl.textContent = `Engelli: ${state.blockedSellers.size} satıcı`;
+    const ssEl = $('dp-saved-searches');
+    if (ssEl && Array.isArray(state.savedSearches)) {
+      const cur = ssEl.value;
+      ssEl.innerHTML = `<option value="">Kayıtlı arama seç (${state.savedSearches.length})</option>` +
+        state.savedSearches.map((s, idx) => `<option value="${idx}">${esc(s.name)}</option>`).join('');
+      ssEl.value = cur;
+    }
   }
 
   function render(state) {

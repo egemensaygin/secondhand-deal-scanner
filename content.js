@@ -17,6 +17,7 @@
     seenIds: new Set(),
     savedMap: SDS.storage.loadSavedMap(),
     blockedSellers: SDS.storage.loadBlockedSellers(),
+    savedSearches: SDS.storage.loadSavedSearches(),
     nextPage: 0,
     totalCount: 0,
     totalPages: 0,
@@ -105,7 +106,12 @@
         for (const raw of products) {
           if (!state.seenIds.has(raw.id)) {
             state.seenIds.add(raw.id);
-            state.items.push(SDS.analyzer.enrichProduct(raw));
+            const enriched = SDS.analyzer.enrichProduct(raw);
+            const saved = state.savedMap.get(raw.id);
+            if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
+              enriched._priceDroppedFrom = saved._finalPrice;
+            }
+            state.items.push(enriched);
           }
         }
 
@@ -340,6 +346,62 @@
     SDS.ui.updateDynamicFacets(state);
     SDS.ui.render(state);
   });
+
+  $('dp-save-search-btn').addEventListener('click', () => {
+    syncApiInputs();
+    const defaultName = state.api.text.trim() || 'Filtreli Arama';
+    const name = prompt('Kayıtlı arama adı:', defaultName);
+    if (!name || !name.trim()) return;
+    state.savedSearches.push({
+      name: name.trim(),
+      api: { ...state.api },
+      local: { ...state.local }
+    });
+    SDS.storage.saveSavedSearches(state.savedSearches);
+    SDS.ui.updateDynamicFacets(state);
+  });
+
+  $('dp-saved-searches').addEventListener('change', (e) => {
+    const idx = e.target.value;
+    if (idx === '') return;
+    const preset = state.savedSearches[Number(idx)];
+    if (!preset) return;
+    Object.assign(state.api, preset.api);
+    Object.assign(state.local, preset.local);
+    $('dp-q').value = state.api.text || '';
+    $('dp-order').value = state.api.order || 'SUITABLE';
+    $('dp-cat').value = state.api.categoryId || '';
+    $('dp-cond').value = state.api.condition || '';
+    $('dp-minp').value = state.api.minPrice || '';
+    $('dp-maxp').value = state.api.maxPrice || '';
+    $('dp-mindisc').value = state.local.minDiscount || 0;
+    $('dp-f-realdisc').checked = Boolean(state.local.onlyRealDiscount);
+    $('dp-f-disc').checked = Boolean(state.local.onlyDiscounted);
+    $('dp-f-flash').checked = Boolean(state.local.onlyFlash);
+    $('dp-f-coupon').checked = Boolean(state.local.onlyCoupon);
+    $('dp-f-minprice').checked = Boolean(state.local.onlyMinPriceBadge);
+    $('dp-f-freeship').checked = Boolean(state.local.onlyFreeShip);
+    $('dp-f-bid').checked = Boolean(state.local.onlyBiddable);
+    $('dp-f-noboost').checked = Boolean(state.local.hideBoosted);
+    $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
+    $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
+    $('dp-f-saved').checked = Boolean(state.local.onlySaved);
+    $('dp-kw').value = state.local.keyword || '';
+    $('dp-ex').value = state.local.exclude || '';
+    $('dp-local-sort').value = state.local.sort || 'API';
+    loadPages(2, true);
+  });
+
+  $('dp-del-search-btn').addEventListener('click', () => {
+    const sel = $('dp-saved-searches');
+    if (sel.value === '') return;
+    state.savedSearches.splice(Number(sel.value), 1);
+    SDS.storage.saveSavedSearches(state.savedSearches);
+    sel.value = '';
+    SDS.ui.updateDynamicFacets(state);
+  });
+
+  SDS.ui.updateDynamicFacets(state);
 
   $('dp-grid').addEventListener('click', (e) => {
     const blockBtn = e.target.closest('[data-block]');

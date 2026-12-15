@@ -90,6 +90,7 @@
 .dp-b-defect { background: #991b1b; color: #fecaca; }
 .dp-b-deal { background: #0284c7; color: #fff; }
 .dp-b-suspicious { background: #ea580c; color: #fff; }
+.dp-b-pricedrop { background: #16a34a; color: #fff; }
 
 .dp-block-btn {
   background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 11px;
