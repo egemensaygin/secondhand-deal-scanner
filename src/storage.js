@@ -1,0 +1,111 @@
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  const SAVED_KEY = 'sds_saved_items_v1';
+  const LEGACY_SAVED_KEY = 'dp_saved_ids';
+  const BLOCKED_SELLERS_KEY = 'sds_blocked_sellers_v1';
+
+  function loadSavedMap() {
+    const map = new Map();
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVED_KEY) || '{}');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        Object.entries(raw).forEach(([id, item]) => {
+          map.set(Number(id), item);
+        });
+      }
+      // Migrate legacy ID-only list if present
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_SAVED_KEY) || '[]');
+      if (Array.isArray(legacy) && legacy.length) {
+        let changed = false;
+        legacy.forEach((id) => {
+          const numId = Number(id);
+          if (numId && !map.has(numId)) {
+            map.set(numId, { id: numId, _archivedOnly: true });
+            changed = true;
+          }
+        });
+        if (changed) saveSavedMap(map);
+      }
+    } catch (_) {
+      // Ignore corrupted storage
+    }
+    return map;
+  }
+
+  function saveSavedMap(map) {
+    try {
+      const obj = {};
+      map.forEach((val, key) => {
+        obj[String(key)] = val;
+      });
+      localStorage.setItem(SAVED_KEY, JSON.stringify(obj));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
+  function compactItemForArchive(p) {
+    return {
+      id: p.id,
+      title: p.title || '',
+      description: p.description || '',
+      brand: p.brand ? { title: p.brand.title } : null,
+      owner: p.owner ? { nickname: p.owner.nickname } : null,
+      price: p.price,
+      _basePrice: p._basePrice,
+      _finalPrice: p._finalPrice,
+      _discountPct: p._discountPct,
+      _hasPromo: p._hasPromo,
+      _isRealDiscount: p._isRealDiscount,
+      _isMultiBuy: p._isMultiBuy,
+      _promoLabel: p._promoLabel,
+      _url: p._url,
+      _thumb: p._thumb,
+      _freeShip: p._freeShip,
+      _views: p._views,
+      _bids: p._bids,
+      _baskets: p._baskets,
+      _likes: p._likes,
+      _score: p._score,
+      images: p.images ? p.images.slice(0, 5) : [],
+      condition: p.condition,
+      size: p.size,
+      color: p.color,
+      isFlashSale: Boolean(p.isFlashSale),
+      hasCoupon: Boolean(p.hasCoupon),
+      hasMinPriceBadge: Boolean(p.hasMinPriceBadge),
+      allowBidding: Boolean(p.allowBidding),
+      isBoosted: Boolean(p.isBoosted),
+      defected: Boolean(p.defected),
+      _savedAt: Date.now()
+    };
+  }
+
+  function loadBlockedSellers() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(BLOCKED_SELLERS_KEY) || '[]');
+      return new Set(Array.isArray(arr) ? arr.map(s => String(s).toLowerCase()) : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveBlockedSellers(set) {
+    try {
+      localStorage.setItem(BLOCKED_SELLERS_KEY, JSON.stringify([...set]));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
+  SDS.storage = {
+    loadSavedMap,
+    saveSavedMap,
+    compactItemForArchive,
+    loadBlockedSellers,
+    saveBlockedSellers
+  };
+})();

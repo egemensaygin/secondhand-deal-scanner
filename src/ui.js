@@ -1,0 +1,332 @@
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  const CATEGORIES = [
+    { id: '', label: 'Tüm Kategoriler' },
+    { id: '60005', label: 'Giyim' },
+    { id: '60000', label: 'Aksesuar' },
+    { id: '60002', label: 'Ayakkabı' },
+    { id: '60003', label: 'Elektronik' },
+    { id: '60004', label: 'Ev ve Yaşam' },
+    { id: '60001', label: 'Anne & Bebek & Çocuk' },
+    { id: '60006', label: 'Kitap & Kırtasiye & Hobi' },
+    { id: '60007', label: 'Kozmetik' },
+    { id: '60010', label: 'Spor Aletleri' },
+    { id: '60008', label: 'Otomobil & Motosiklet' },
+    { id: '60009', label: 'Pet Shop' }
+  ];
+
+  const CONDITIONS = {
+    NEW_WITH_TAGS: 'Yeni & Etiketli',
+    LIKE_NEW: 'Yeni',
+    GENTLY_WORN: 'Az Kullanılmış'
+  };
+
+  const CHUNK_SIZE = 60;
+  let currentFiltered = [];
+  let renderedCount = 0;
+  let observer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function buildShell(state) {
+    ['dp-fab', 'dp-root'].forEach(id => document.getElementById(id)?.remove());
+
+    const fab = document.createElement('button');
+    fab.id = 'dp-fab';
+    fab.innerHTML = '🛍️ Fırsat Tarayıcı';
+    document.body.appendChild(fab);
+
+    const root = document.createElement('div');
+    root.id = 'dp-root';
+    root.innerHTML = `
+      <div class="dp-topbar">
+        <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+        <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+        <select id="dp-order" class="dp-select">
+          <option value="SUITABLE">Önerilen</option>
+          <option value="PRICE_ASC">Fiyat: Artan</option>
+          <option value="PRICE_DESC">Fiyat: Azalan</option>
+          <option value="NEWEST">En Yeniler</option>
+          <option value="MOST_LIKED">En Çok Beğenilen</option>
+        </select>
+        <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (120 ürün)</button>
+        <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat Tara (300)</button>
+        <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin Tara (1500)</button>
+        <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
+        <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+        <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
+      </div>
+
+      <div class="dp-body">
+        <aside class="dp-sidebar">
+          <div>
+            <div class="dp-sec-title">Sunucu Filtreleri (API)</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <select id="dp-cat" class="dp-select">
+                ${CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
+              </select>
+              <select id="dp-cond" class="dp-select">
+                <option value="">Tüm Durumlar</option>
+                <option value="NEW_WITH_TAGS">Yeni & Etiketli</option>
+                <option value="LIKE_NEW">Yeni</option>
+                <option value="GENTLY_WORN">Az Kullanılmış</option>
+              </select>
+              <div class="dp-row">
+                <input id="dp-minp" class="dp-input" type="number" min="0" placeholder="Min TL" />
+                <input id="dp-maxp" class="dp-input" type="number" min="0" placeholder="Max TL" />
+              </div>
+              <button id="dp-apply-api" class="dp-btn dp-btn-primary">Filtrelerle Ara</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Anlık Sıralama (Çekilenler)</div>
+            <select id="dp-local-sort" class="dp-select" style="width:100%;">
+              <option value="API">API Sırası</option>
+              <option value="DISC_DESC">En Yüksek İndirim %</option>
+              <option value="PRICE_ASC">En Düşük Fiyat</option>
+              <option value="PRICE_DESC">En Yüksek Fiyat</option>
+              <option value="LIKES_DESC">En Çok Beğeni</option>
+              <option value="BASKET_DESC">En Çok Sepette</option>
+              <option value="VIEWS_DESC">En Çok Görüntülenen</option>
+              <option value="SCORE_DESC">Satıcı Puanı</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Fırsat & İndirim Filtreleri</div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:12px;color:#475569;display:flex;justify-content:space-between;">
+                <span>Min İndirim Oranı</span><b id="dp-mindisc-val">%0</b>
+              </label>
+              <input id="dp-mindisc" type="range" min="0" max="80" step="5" value="0" style="width:100%;accent-color:#0ea578;" />
+            </div>
+            <label class="dp-check"><input type="checkbox" id="dp-f-realdisc" /> <span>Gerçek İndirim (Çok Al Hariç)</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-disc" /> <span>Tüm İndirim / Kampanyalar</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-flash" /> <span>⚡ Flash İndirim</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-coupon" /> <span>🎟️ Kuponlu Ürünler</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-minprice" /> <span>📉 En Düşük Fiyat Rozetli</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-freeship" /> <span>📦 Ücretsiz Kargo</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-bid" /> <span>🤝 Teklife Açık</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Kelime Filtresi (Başlık/Açıklama)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <input id="dp-kw" class="dp-input" type="text" placeholder="İçersin: ör. keten, deri, sıfır" />
+              <input id="dp-ex" class="dp-input" type="text" placeholder="Hariç tut: ör. defolu, replika" />
+            </div>
+          </div>
+
+          <button id="dp-reset-local" class="dp-btn">Yerel Filtreleri Sıfırla</button>
+        </aside>
+
+        <main class="dp-main">
+          <div class="dp-statusbar">
+            <div class="dp-stats" id="dp-stats">Hazır.</div>
+            <div id="dp-progress" style="font-weight:600;color:#0a8560;"></div>
+          </div>
+
+          <div class="dp-grid-wrap" id="dp-grid-wrap">
+            <div class="dp-grid" id="dp-grid"></div>
+            <div id="dp-sentinel" class="dp-sentinel"></div>
+            <div class="dp-footer-bar">
+              <button id="dp-more1" class="dp-btn">+1 Sayfa (60)</button>
+              <button id="dp-more5" class="dp-btn">+5 Sayfa (300)</button>
+              <button id="dp-more15" class="dp-btn">+15 Sayfa (900)</button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <div class="dp-modal-bg" id="dp-modal-bg">
+        <div class="dp-modal" id="dp-modal"></div>
+      </div>
+    `;
+    document.body.appendChild(root);
+
+    $('dp-q').value = state.api.text;
+    return { fab, root };
+  }
+
+  function renderCardHTML(p, savedMap) {
+    const { esc, formatTL } = SDS.analyzer;
+    const isSaved = savedMap.has(p.id);
+    const badges = [];
+    if (p._discountPct > 0) {
+      badges.push(`<span class="dp-badge dp-b-disc">-${p._discountPct}%${p._isMultiBuy ? ' (Çok Al)' : ''}</span>`);
+    }
+    if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
+    if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
+    if (p.hasMinPriceBadge) badges.push(`<span class="dp-badge dp-b-min">En Düşük</span>`);
+    if (p.isBoosted) badges.push(`<span class="dp-badge dp-b-boost">Öne Çıkan</span>`);
+    if (p.defected) badges.push(`<span class="dp-badge dp-b-defect">Kusurlu</span>`);
+
+    return `
+      <article class="dp-card" data-id="${p.id}">
+        <div class="dp-thumb" data-open="${p.id}">
+          <img loading="lazy" src="${esc(p._thumb)}" alt="${esc(p.title)}" />
+          <div class="dp-badges-tl">${badges.join('')}</div>
+          <button class="dp-save-btn ${isSaved ? 'saved' : ''}" data-save="${p.id}" title="Kaydet">${isSaved ? '★' : '☆'}</button>
+        </div>
+        <div class="dp-card-body">
+          <div class="dp-card-brand">${esc(p.brand?.title || 'Marka Yok')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
+          <div class="dp-card-title" data-open="${p.id}" title="${esc(p.title)}">${esc(p.title)}</div>
+          <div class="dp-card-price">
+            <span class="dp-price-now">${formatTL(p._finalPrice)}</span>
+            ${p._discountPct > 0 ? `<span class="dp-price-old">${formatTL(p._basePrice)}</span>` : ''}
+            ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
+          </div>
+          <div class="dp-meta-row">
+            <span>${esc(CONDITIONS[p.condition] || p.condition || '')}</span>
+            <span>${p._freeShip ? '📦 Ücretsiz Kargo' : (p.allowBidding ? '🤝 Teklife Açık' : '')}</span>
+          </div>
+          <div class="dp-metrics">
+            <span title="Beğeni">❤️ ${p._likes}</span>
+            <span title="Sepette">🛒 ${p._baskets}</span>
+            <span title="Görüntülenme">👁️ ${p._views}</span>
+            ${p._bids ? `<span title="Teklif">💬 ${p._bids}</span>` : ''}
+          </div>
+          <div class="dp-seller-row">
+            <span>@${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}</span>
+            <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function appendNextChunk(state) {
+    if (renderedCount >= currentFiltered.length) return;
+    const grid = $('dp-grid');
+    const slice = currentFiltered.slice(renderedCount, renderedCount + CHUNK_SIZE);
+    grid.insertAdjacentHTML('beforeend', slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
+    renderedCount += slice.length;
+  }
+
+  function ensureObserver(state) {
+    if (observer) observer.disconnect();
+    const sentinel = $('dp-sentinel');
+    const wrap = $('dp-grid-wrap');
+    if (!sentinel || !wrap) return;
+
+    observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        appendNextChunk(state);
+      }
+    }, { root: wrap, rootMargin: '400px' });
+
+    observer.observe(sentinel);
+  }
+
+  function render(state) {
+    const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
+    const promoCount = state.items.filter(p => p._hasPromo).length;
+    const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
+    const flashCount = state.items.filter(p => p.isFlashSale).length;
+
+    $('dp-stats').innerHTML = `
+      <span class="dp-pill">Çekilen: <b>${state.items.length}</b> / ${state.totalCount ? state.totalCount.toLocaleString('tr-TR') + '+' : '?'}</span>
+      <span class="dp-pill dp-pill-green">Gösterilen: <b>${filtered.length}</b></span>
+      <span class="dp-pill dp-pill-red">Gerçek İndirim: <b>${realDiscCount}</b> (Toplam Kampanya: ${promoCount})</span>
+      ${flashCount ? `<span class="dp-pill">⚡ Flash: <b>${flashCount}</b></span>` : ''}
+      <span>Sayfa: ${state.nextPage}${state.totalPages ? '/' + state.totalPages : ''}</span>
+    `;
+
+    const grid = $('dp-grid');
+    currentFiltered = filtered;
+    renderedCount = 0;
+    grid.innerHTML = '';
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
+        ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat Tara" butonuna tıkla.'}
+      </div>`;
+      return;
+    }
+
+    appendNextChunk(state);
+    ensureObserver(state);
+  }
+
+  function renderModal(state) {
+    const p = state.modalItem;
+    if (!p) return;
+    const { esc, formatTL } = SDS.analyzer;
+    const imgs = (p.images?.length ? p.images.map(i => i.path) : [p._thumb]).filter(Boolean);
+    const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
+
+    $('dp-modal').innerHTML = `
+      <div class="dp-modal-left">
+        <div class="dp-modal-main-img"><img src="${esc(activeImg)}" alt="" /></div>
+        <div class="dp-modal-thumbs">
+          ${imgs.map((src, idx) => `<img src="${esc(src)}" class="${idx === state.modalImgIdx ? 'active' : ''}" data-mimg="${idx}" />`).join('')}
+        </div>
+      </div>
+      <div class="dp-modal-right">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${p.color?.title ? '• ' + esc(p.color.title) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
+            <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
+          </div>
+          <button id="dp-m-close" class="dp-btn">✕</button>
+        </div>
+
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:24px;font-weight:800;color:#dc2626;">${formatTL(p._finalPrice)}</span>
+          ${p._discountPct > 0 ? `<span style="font-size:15px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</span>` : ''}
+          ${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : ''}
+          ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
+        </div>
+
+        <div class="dp-metrics">
+          <span>❤️ ${p._likes} Beğeni</span>
+          <span>🛒 ${p._baskets} Sepet</span>
+          <span>👁️ ${p._views} Görüntüleme</span>
+          <span>💬 ${p._bids} Teklif</span>
+        </div>
+
+        <div style="font-size:12.5px;color:#475569;">
+          <b>Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} •
+          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'} •
+          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} (Puan: ${p._score || '-'})
+        </div>
+
+        <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+
+        <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
+          <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
+          <button id="dp-m-save" class="dp-btn">${state.savedMap.has(p.id) ? '★ Kaydedildi' : '☆ Kaydet'}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openModal(state, id) {
+    const item = state.items.find(x => x.id === id) || state.savedMap.get(id);
+    if (!item) return;
+    state.modalItem = item;
+    state.modalImgIdx = 0;
+    renderModal(state);
+    $('dp-modal-bg').classList.add('open');
+  }
+
+  function closeModal(state) {
+    $('dp-modal-bg').classList.remove('open');
+    state.modalItem = null;
+  }
+
+  SDS.ui = {
+    buildShell,
+    render,
+    openModal,
+    renderModal,
+    closeModal
+  };
+})();

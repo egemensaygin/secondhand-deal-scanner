@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Secondhand Deal Scanner (Unofficial)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Independent browser extension that removes product listing limits and adds advanced deal and discount filtering on supported secondhand marketplaces.",
   "content_scripts": [
     {
       "matches": ["https://dolap.com/*", "https://www.dolap.com/*"],
-      "js": ["content.js"],
+      "css": ["src/styles.css"],
+      "js": [
+        "src/storage.js",
+        "src/analyzer.js",
+        "src/api.js",
+        "src/ui.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]
