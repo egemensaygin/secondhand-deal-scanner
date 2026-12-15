@@ -732,7 +732,7 @@
 
   SDS.ui.updateDynamicFacets(state);
           SDS.ui.render(state);
-          if (!data?.pageInfo?.hasNext || !products.length) break;
+          if (data?.pageInfo?.hasNext === false || !products.length) break;
           await SDS.api.sleep(320);
         }
       }
