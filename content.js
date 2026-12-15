@@ -58,6 +58,12 @@
 
   const { fab, root } = SDS.ui.buildShell(state);
 
+  // Keep UI mounted if site scripts/hydration remove it
+  setInterval(() => {
+    if (!document.getElementById('dp-fab')) document.documentElement.appendChild(fab);
+    if (!document.getElementById('dp-root')) document.documentElement.appendChild(root);
+  }, 800);
+
   function setScanningUI(active, msg = '') {
     state.scanning = active;
     $('dp-stop-btn').style.display = active ? 'inline-block' : 'none';
