@@ -3,6 +3,11 @@
   "name": "Secondhand Deal Scanner (Unofficial)",
   "version": "1.4.0",
   "description": "Independent browser extension that removes product listing limits and adds advanced deal and discount filtering on supported secondhand marketplaces.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "secondhand-deal-scanner@egemensaygin.github.io",
