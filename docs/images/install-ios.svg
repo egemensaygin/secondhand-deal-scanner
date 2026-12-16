@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 370" width="1080" height="370" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <filter id="iosShadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="370" rx="18" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="42" font-size="18" font-weight="800" fill="#0f172a">📱 iPhone &amp; iPad (iOS Safari) — 4 Adımda Kurulum ve Güncelleme</text>
+
+  <!-- ==================== STEP 1 ==================== -->
+  <g transform="translate(24, 64)" filter="url(#iosShadow)">
+    <rect width="246" height="278" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+    <circle cx="26" cy="26" r="13" fill="#0ea578"/>
+    <text x="26" y="30.5" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">1</text>
+    <text x="47" y="31" font-size="13" font-weight="700" fill="#0f172a">Userscripts &amp; Safari İzni</text>
+
+    <!-- iOS Settings Mock -->
+    <rect x="14" y="50" width="218" height="156" rx="12" fill="#f1f5f9"/>
+    <text x="24" y="70" font-size="9.5" font-weight="700" fill="#64748b">AYARLAR → UYGULAMALAR → SAFARI</text>
+
+    <rect x="22" y="80" width="202" height="34" rx="8" fill="#ffffff"/>
+    <text x="32" y="101" font-size="11" font-weight="600" fill="#0f172a">Genişletmeye İzin Ver</text>
+    <rect x="178" y="87" width="36" height="20" rx="10" fill="#22c55e"/>
+    <circle cx="204" cy="97" r="8" fill="#ffffff"/>
+
+    <rect x="22" y="122" width="202" height="34" rx="8" fill="#ffffff"/>
+    <text x="32" y="143" font-size="11" font-weight="600" fill="#0f172a">Tüm Web Siteleri</text>
+    <text x="214" y="143" font-size="11" font-weight="700" fill="#0ea578" text-anchor="end">İzin Ver ✓</text>
+
+    <text x="24" y="182" font-size="10" fill="#475569">App Store'dan ücretsiz "Userscripts"</text>
+    <text x="24" y="195" font-size="10" fill="#475569">indirip Safari Uzantılar'dan açın.</text>
+
+    <text x="14" y="232" font-size="11" fill="#475569">Ayarlar arama çubuğuna</text>
+    <text x="14" y="248" font-size="11" font-weight="700" fill="#0f172a">"Uzantılar" yazarak hızlıca</text>
+    <text x="14" y="264" font-size="11" fill="#475569">bu menüye ulaşabilirsiniz.</text>
+  </g>
+
+  <!-- ==================== STEP 2 ==================== -->
+  <g transform="translate(286, 64)" filter="url(#iosShadow)">
+    <rect width="246" height="278" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+    <circle cx="26" cy="26" r="13" fill="#0ea578"/>
+    <text x="26" y="30.5" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">2</text>
+    <text x="47" y="31" font-size="13" font-weight="700" fill="#0f172a">Greasy Fork'u Safari'de Aç</text>
+
+    <!-- Safari Greasy Fork Mock -->
+    <rect x="14" y="50" width="218" height="156" rx="12" fill="#1a0505"/>
+    <text x="26" y="74" font-size="11" font-weight="800" fill="#fca5a5">Greasy Fork</text>
+    <text x="26" y="94" font-size="11.5" font-weight="700" fill="#ffffff">Secondhand Deal Scanner</text>
+    <text x="26" y="110" font-size="10" fill="#cbd5e1">Versiyon: 1.5.0</text>
+
+    <rect x="26" y="124" width="144" height="32" rx="7" fill="#16a34a"/>
+    <text x="98" y="144" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Bu scripti kur</text>
+
+    <!-- Bottom Safari Address Bar -->
+    <rect x="26" y="170" width="194" height="26" rx="13" fill="#334155"/>
+    <text x="42" y="187" font-size="11" font-weight="700" fill="#38bdf8">🧩</text>
+    <text x="123" y="187" font-size="10" fill="#e2e8f0" text-anchor="middle">greasyfork.org</text>
+
+    <text x="14" y="232" font-size="11" fill="#475569">"Bu scripti kur"a dokunun.</text>
+    <text x="14" y="248" font-size="11" fill="#475569">Safari `.user.js` kod sayfasını</text>
+    <text x="14" y="264" font-size="11" fill="#475569">ekranda metin olarak açacaktır.</text>
+  </g>
+
+  <!-- ==================== STEP 3 ==================== -->
+  <g transform="translate(548, 64)" filter="url(#iosShadow)">
+    <rect width="246" height="278" rx="16" fill="#ffffff" stroke="#0ea578" stroke-width="1.5"/>
+    <circle cx="26" cy="26" r="13" fill="#0ea578"/>
+    <text x="26" y="30.5" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">3</text>
+    <text x="47" y="31" font-size="13" font-weight="700" fill="#0f172a">Userscripts → Tap to Install</text>
+
+    <!-- Userscripts Sheet Mock -->
+    <rect x="14" y="50" width="218" height="156" rx="12" fill="#0f172a"/>
+    <text x="24" y="68" font-size="9" font-family="monospace" fill="#94a3b8">// ==UserScript==</text>
+    <text x="24" y="81" font-size="9" font-family="monospace" fill="#94a3b8">// @version 1.5.0</text>
+
+    <!-- Bottom Sheet -->
+    <rect x="18" y="94" width="210" height="108" rx="12" fill="#272a30"/>
+    <text x="123" y="114" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Userscripts</text>
+    <circle cx="208" cy="110" r="10" fill="#3b82f6"/>
+    <text x="208" y="114" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">✓</text>
+
+    <!-- Green Install Banner -->
+    <rect x="18" y="132" width="210" height="28" fill="#4ade80"/>
+    <text x="123" y="150" font-size="10.5" font-weight="800" fill="#052e16" text-anchor="middle">Userscript Detected: Tap to install</text>
+
+    <text x="123" y="184" font-size="10" fill="#cbd5e1" text-anchor="middle">Onayla → Kurulum Tamam!</text>
+
+    <text x="14" y="232" font-size="11" fill="#475569">Adres çubuğunun solundaki</text>
+    <text x="14" y="248" font-size="11" font-weight="700" fill="#0a8560">🧩 / aA → Userscripts'i açıp</text>
+    <text x="14" y="264" font-size="11" fill="#475569">yeşil kurulum şeridine dokunun.</text>
+  </g>
+
+  <!-- ==================== STEP 4 ==================== -->
+  <g transform="translate(810, 64)" filter="url(#iosShadow)">
+    <rect width="246" height="278" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+    <circle cx="26" cy="26" r="13" fill="#0284c7"/>
+    <text x="26" y="30.5" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">4</text>
+    <text x="47" y="31" font-size="13" font-weight="700" fill="#0f172a">Güncelleme (☁️↓ İkonu)</text>
+
+    <!-- Userscripts Update Sheet Mock -->
+    <rect x="14" y="50" width="218" height="156" rx="12" fill="#272a30"/>
+    <text x="123" y="74" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Userscripts Paneli</text>
+
+    <!-- Toolbar Row -->
+    <rect x="28" y="90" width="32" height="26" rx="6" fill="#374151"/>
+    <text x="44" y="107" font-size="12" text-anchor="middle">📁</text>
+
+    <!-- Highlighted Cloud Download Icon -->
+    <rect x="68" y="86" width="44" height="34" rx="8" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/>
+    <text x="90" y="108" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">☁️↓</text>
+
+    <rect x="152" y="90" width="30" height="26" rx="6" fill="#374151"/>
+    <text x="167" y="107" font-size="13" fill="#ffffff" text-anchor="middle">↻</text>
+
+    <rect x="188" y="94" width="32" height="18" rx="9" fill="#3b82f6"/>
+    <circle cx="211" cy="103" r="7" fill="#ffffff"/>
+
+    <rect x="26" y="136" width="194" height="52" rx="8" fill="#1e293b"/>
+    <text x="123" y="156" font-size="10.5" font-weight="700" fill="#38bdf8" text-anchor="middle">Bulut İndirme İkonuna Dokun</text>
+    <text x="123" y="174" font-size="9.5" fill="#cbd5e1" text-anchor="middle">Yeni sürümü otomatik kontrol eder</text>
+
+    <text x="14" y="232" font-size="11" fill="#475569">Yeni sürüm çıktığında paneldeki</text>
+    <text x="14" y="248" font-size="11" font-weight="700" fill="#0284c7">bulut indirme (☁️↓) ikonundan</text>
+    <text x="14" y="264" font-size="11" fill="#475569">tek dokunuşla güncelleyebilirsiniz.</text>
+  </g>
+</svg>
