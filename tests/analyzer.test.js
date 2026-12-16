@@ -14,9 +14,11 @@ function loadAnalyzer() {
 
 const analyzer = loadAnalyzer();
 
-test('parseTRPrice parses Turkish formatted prices', () => {
+test('parseTRPrice parses Turkish and dot-decimal formatted prices', () => {
   assert.equal(analyzer.parseTRPrice('1.250,50 TL'), 1250.5);
   assert.equal(analyzer.parseTRPrice('499 TL'), 499);
+  assert.equal(analyzer.parseTRPrice('499.90'), 499.9);
+  assert.equal(analyzer.parseTRPrice('1.250'), 1250);
   assert.equal(analyzer.parseTRPrice(350), 350);
   assert.equal(analyzer.parseTRPrice(''), 0);
 });

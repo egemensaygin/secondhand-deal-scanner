@@ -231,6 +231,20 @@
     if (state.modalItem?.id === id) SDS.ui.renderModal(state);
   }
 
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.documentElement.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
   function exportCSV() {
     const rows = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
     const headers = ['ID', 'Marka', 'Başlık', 'Fiyat', 'EskiFiyat', 'İndirim%', 'Gerçekİndirim', 'Etiket', 'Durum', 'Beğeni', 'Sepet', 'Görüntülenme', 'Satıcı', 'Link'];
@@ -255,11 +269,7 @@
       ].map(csvEscape).join(','))
     ];
     const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadBlob(blob, `deal-scanner-${Date.now()}.csv`);
   }
 
   function syncApiInputs() {
@@ -491,11 +501,7 @@
 
   $('dp-export-json').addEventListener('click', () => {
     const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadBlob(blob, `deal-scanner-backup-${Date.now()}.json`);
   });
 
   $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());

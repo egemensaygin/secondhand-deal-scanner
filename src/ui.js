@@ -349,8 +349,12 @@
     const fill = (id, list, current, defaultLabel) => {
       const el = $(id);
       if (!el) return;
+      const top = list.slice(0, 60);
+      if (current && !top.some(x => x.name === current)) {
+        top.push({ name: current, count: 0 });
+      }
       setHTML(el, `<option value="">${defaultLabel}</option>` +
-        list.slice(0, 60).map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join(''));
+        top.map(x => `<option value="${esc(x.name)}">${esc(x.name)}${x.count ? ` (${x.count})` : ''}</option>`).join(''));
       el.value = current || '';
     };
     fill('dp-f-brand', facets.brands, state.local.brand, 'Tüm Markalar');
@@ -491,7 +495,7 @@
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
 
         ${SDS.qrcode ? `<div class="dp-qr-box">
-          <div>${SDS.qrcode.toSVG(p._url, 84)}</div>
+          <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
           <div><b>Mobilde Aç (QR)</b><br/>Telefon kamerasıyla okutup ilanı doğrudan Dolap uygulamasında açabilirsin.</div>
         </div>` : ''}
 

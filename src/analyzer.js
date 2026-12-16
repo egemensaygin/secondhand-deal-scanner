@@ -10,7 +10,14 @@
   function parseTRPrice(val) {
     if (typeof val === 'number') return val;
     if (!val) return 0;
-    const n = parseFloat(String(val).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.'));
+    const s = String(val).replace(/[^\d.,]/g, '');
+    if (!s) return 0;
+    // Handle dot-decimal format like "499.90" when no comma is present
+    if (!s.includes(',') && /^\d+\.\d{1,2}$/.test(s)) {
+      const n = parseFloat(s);
+      return Number.isFinite(n) ? n : 0;
+    }
+    const n = parseFloat(s.replace(/\./g, '').replace(',', '.'));
     return Number.isFinite(n) ? n : 0;
   }
 

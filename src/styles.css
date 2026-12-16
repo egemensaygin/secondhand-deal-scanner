@@ -11,6 +11,7 @@
   position: fixed; inset: 0; z-index: 2147483645; background: #f4f6f8; color: #182026;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   display: none; flex-direction: column; overflow: hidden;
+  overscroll-behavior: contain;
 }
 #dp-root.open { display: flex; }
 #dp-root * { box-sizing: border-box; }
@@ -63,7 +64,7 @@
 .dp-pill-green { background: #dcfce7; color: #166534; }
 .dp-pill-red { background: #fee2e2; color: #991b1b; }
 
-.dp-grid-wrap { flex: 1; overflow-y: auto; padding: 16px; }
+.dp-grid-wrap { flex: 1; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
 .dp-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 14px;
