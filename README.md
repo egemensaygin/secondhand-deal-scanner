@@ -10,6 +10,13 @@ Chrome, Edge, Firefox, Opera, Brave ve Safari kullanıcıları şu 3 adımla an�
 2. *(Chrome / Opera / Edge için)* Tarayıcı uzantıları (`chrome://extensions` veya `opera://extensions`) sayfasından Tampermonkey → **Ayrıntılar** içine girip **"Kullanıcı komut dosyalarına izin ver"** seçeneğini açın.
 3. **[Greasy Fork Sayfası (Secondhand Deal Scanner)](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** üzerinden **"Bu scripti kur"** butonuna tıklayın ve açılan ekranda **Yükle** deyin.
 
+#### iOS (iPhone / iPad — Safari) Kurulumu
+1. App Store'dan ücretsiz **[Userscripts](https://apps.apple.com/app/userscripts/id1463298887)** uygulamasını indirin.
+2. iPhone **Ayarlar → Uygulamalar → Safari → Uzantılar → Userscripts** yolunu izleyip uzantıyı açın ve `dolap.com` (veya Tüm Web Siteleri) için **İzin Ver** seçeneğini seçin.
+3. Safari'de **[Greasy Fork sayfamızı](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** açıp **"Bu scripti kur"** butonuna dokunun.
+4. Açılan kod sayfasında adres çubuğunun solundaki **≡ / aA (veya Yapboz)** menüsünden **Userscripts**'e dokunun ve yeşil **"Tap to install"** çubuğuna tıklayın.
+5. **Güncelleme:** Yeni sürüm çıktığında Safari içinde **Userscripts** penceresini açıp sol üstteki **bulut indirme (☁️↓)** ikonuna dokunarak güncellemeleri kontrol edip yükleyebilirsiniz.
+
 ### 2. Tarayıcı Mağazaları & Releases
 - **GitHub Releases:** [v1.4.0 Sürümü](https://github.com/egemensaygin/secondhand-deal-scanner/releases/tag/v1.4.0)
 - **Firefox Add-ons (AMO) & Opera Add-ons:** İnceleme/moderasyon sürecindedir; onaylandığında doğrudan mağaza üzerinden kurulabilecektir.
