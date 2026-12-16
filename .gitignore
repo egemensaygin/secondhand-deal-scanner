@@ -1,8 +1,9 @@
 # Local reference / raw HTML dumps
 dolap.md
 
-# Build output
-dist/
+# Build output (keep .user.js tracked for Greasy Fork auto-sync)
+dist/*
+!dist/secondhand-deal-scanner.user.js
 
 # OS / Editor
 .DS_Store

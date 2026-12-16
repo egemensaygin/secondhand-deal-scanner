@@ -1,0 +1,2034 @@
+// ==UserScript==
+// @name         Secondhand Deal Scanner (Unofficial)
+// @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
+// @version      1.5.2
+// @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
+// @author       egemensaygin
+// @license      MIT
+// @match        https://dolap.com/*
+// @match        https://www.dolap.com/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+(() => {
+  'use strict';
+  document.getElementById('dp-style')?.remove();
+  const styleEl = document.createElement('style');
+  styleEl.id = 'dp-style';
+  styleEl.textContent = `#dp-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 2147483640;
+  background: #0ea578; color: #fff; border: none; border-radius: 999px;
+  padding: 12px 20px; font: 700 14px/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 8px 24px rgba(14,165,120,.38); cursor: pointer;
+  display: flex; align-items: center; gap: 8px; transition: transform .15s, background .15s;
+}
+#dp-fab:hover { background: #0a8560; transform: translateY(-2px); }
+
+#dp-root {
+  position: fixed; inset: 0; z-index: 2147483645; background: #f4f6f8; color: #182026;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: none; flex-direction: column; overflow: hidden;
+  overscroll-behavior: contain;
+}
+#dp-root.open { display: flex; }
+#dp-root * { box-sizing: border-box; }
+
+.dp-topbar {
+  background: #fff; border-bottom: 1px solid #e2e8f0; padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.dp-brand { font-weight: 800; font-size: 18px; color: #0ea578; letter-spacing: -0.03em; margin-right: 6px; }
+.dp-brand span { font-size: 11px; background: #e6f8f1; color: #0a8560; padding: 2px 7px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+.dp-input, .dp-select {
+  border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 11px; font-size: 13px;
+  background: #fff; color: #182026; outline: none;
+}
+.dp-input:focus, .dp-select:focus { border-color: #0ea578; box-shadow: 0 0 0 2px rgba(14,165,120,.15); }
+.dp-search { flex: 1; min-width: 220px; }
+.dp-btn {
+  border: 1px solid #cbd5e1; background: #fff; color: #182026; border-radius: 10px;
+  padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .15s, border-color .15s; white-space: nowrap;
+}
+.dp-btn:hover { background: #f1f5f9; }
+.dp-btn:disabled { opacity: .5; cursor: not-allowed; }
+.dp-btn-primary { background: #0ea578; border-color: #0ea578; color: #fff; }
+.dp-btn-primary:hover { background: #0a8560; }
+.dp-btn-warn { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+.dp-btn-warn:hover { background: #d97706; }
+.dp-btn-danger { background: #ef4444; border-color: #ef4444; color: #fff; }
+.dp-btn-danger:hover { background: #dc2626; }
+
+.dp-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.dp-sidebar {
+  width: 280px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0;
+  padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+}
+.dp-sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: 6px; }
+.dp-row { display: flex; gap: 6px; }
+.dp-row > * { flex: 1; min-width: 0; }
+.dp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; cursor: pointer; user-select: none; }
+.dp-check input { accent-color: #0ea578; width: 15px; height: 15px; cursor: pointer; }
+
+.dp-main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.dp-statusbar {
+  background: #fff; border-bottom: 1px solid #e2e8f0; padding: 8px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  font-size: 12.5px; color: #475569;
+}
+.dp-stats { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.dp-pill { background: #f1f5f9; padding: 3px 9px; border-radius: 999px; font-weight: 600; color: #1e293b; }
+.dp-pill-green { background: #dcfce7; color: #166534; }
+.dp-pill-red { background: #fee2e2; color: #991b1b; }
+
+.dp-grid-wrap { flex: 1; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
+.dp-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 14px;
+}
+
+.dp-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;
+  display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s;
+  position: relative;
+}
+.dp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,.08); border-color: #0ea578; }
+.dp-thumb { position: relative; aspect-ratio: 4/5; background: #f1f5f9; cursor: pointer; overflow: hidden; }
+.dp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dp-badges-tl { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.dp-badge {
+  font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+  width: fit-content; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+.dp-b-disc { background: #dc2626; color: #fff; }
+.dp-b-flash { background: #f59e0b; color: #fff; }
+.dp-b-coupon { background: #7c3aed; color: #fff; }
+.dp-b-min { background: #0ea578; color: #fff; }
+.dp-b-boost { background: rgba(15,23,42,.72); color: #e2e8f0; }
+.dp-b-defect { background: #991b1b; color: #fecaca; }
+.dp-b-deal { background: #0284c7; color: #fff; }
+.dp-b-suspicious { background: #ea580c; color: #fff; }
+.dp-b-pricedrop { background: #16a34a; color: #fff; }
+
+.dp-block-btn {
+  background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 11px;
+  padding: 0 4px; border-radius: 4px;
+}
+.dp-block-btn:hover { color: #ef4444; background: #fee2e2; }
+
+.dp-save-btn {
+  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 999px;
+  border: 1px solid #e2e8f0; background: rgba(255,255,255,.92); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.dp-save-btn.saved { color: #f59e0b; border-color: #f59e0b; background: #fffbeb; }
+
+.dp-card-body { padding: 10px 11px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.dp-card-brand { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-card-title {
+  font-size: 13px; font-weight: 600; color: #0f172a; line-height: 1.3; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 34px;
+}
+.dp-card-price { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.dp-price-now { font-size: 15px; font-weight: 800; color: #dc2626; }
+.dp-price-old { font-size: 12px; color: #94a3b8; text-decoration: line-through; }
+.dp-promo-lbl { font-size: 10.5px; color: #b91c1c; background: #fee2e2; padding: 1px 6px; border-radius: 5px; font-weight: 600; }
+
+.dp-meta-row { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 2px; }
+.dp-metrics {
+  display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; color: #475569;
+  background: #f8fafc; padding: 5px 7px; border-radius: 8px; margin-top: auto;
+}
+.dp-seller-row {
+  display: flex; justify-content: space-between; align-items: center; font-size: 11px;
+  color: #64748b; padding-top: 6px; border-top: 1px solid #f1f5f9; margin-top: 4px;
+}
+.dp-card-link { color: #0ea578; font-weight: 700; text-decoration: none; }
+.dp-card-link:hover { text-decoration: underline; }
+
+.dp-footer-bar {
+  padding: 16px 0 32px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  overflow-anchor: none;
+}
+.dp-sentinel { height: 24px; overflow-anchor: none; }
+
+.dp-modal-bg {
+  position: fixed; inset: 0; background: rgba(15,23,42,.68); z-index: 2147483647;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.dp-modal-bg.open { display: flex; }
+.dp-modal {
+  background: #fff; border-radius: 18px; max-width: 920px; width: 100%; max-height: 88vh;
+  overflow: hidden; display: grid; grid-template-columns: 1.1fr 1fr; box-shadow: 0 24px 60px rgba(0,0,0,.35);
+}
+@media (max-width: 780px) { .dp-modal { grid-template-columns: 1fr; overflow-y: auto; } }
+.dp-modal-left { background: #0f172a; display: flex; flex-direction: column; position: relative; min-height: 360px; }
+.dp-modal-main-img { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; max-height: 68vh; }
+.dp-modal-main-img img { max-width: 100%; max-height: 68vh; object-fit: contain; }
+.dp-modal-thumbs { display: flex; gap: 6px; padding: 8px; overflow-x: auto; background: #1e293b; }
+.dp-modal-thumbs img { width: 54px; height: 54px; object-fit: cover; border-radius: 6px; cursor: pointer; opacity: .6; border: 2px solid transparent; }
+.dp-modal-thumbs img.active { opacity: 1; border-color: #0ea578; }
+.dp-modal-right { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.dp-modal-desc {
+  white-space: pre-wrap; font-size: 13px; line-height: 1.5; background: #f8fafc;
+  border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; max-height: 210px; overflow-y: auto;
+}
+
+.dp-table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow-x: auto; }
+.dp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
+.dp-table th { background: #f8fafc; color: #475569; font-weight: 700; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.dp-table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.dp-table tr:hover td { background: #f8fafc; }
+.dp-table-thumb { width: 42px; height: 50px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+
+.dp-qr-box {
+  display: flex; align-items: center; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+  border-radius: 10px; padding: 8px 10px; font-size: 11.5px; color: #475569;
+}
+.dp-btn-active { background: #0ea578; color: #fff; border-color: #0ea578; }
+
+.dp-mobile-only { display: none; }
+.dp-topbar-head { display: contents; }
+.dp-topbar-actions { display: contents; }
+.dp-sidebar-backdrop { display: none; }
+#dp-close-btn { order: 99; }
+
+@media (max-width: 768px) {
+  #dp-fab {
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 15px;
+    font-size: 13px;
+  }
+
+  #dp-root {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .dp-mobile-only { display: inline-flex; align-items: center; justify-content: center; }
+
+  .dp-topbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .dp-topbar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 6px;
+  }
+  .dp-brand { font-size: 16px; margin-right: auto; }
+  .dp-search {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 16px; /* Prevents iOS Safari auto-zoom */
+    padding: 8px 10px;
+  }
+  .dp-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dp-topbar-actions::-webkit-scrollbar { display: none; }
+  .dp-topbar .dp-btn, .dp-topbar .dp-select {
+    padding: 7px 10px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .dp-body { position: relative; }
+  .dp-sidebar-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.48);
+    z-index: 25;
+  }
+  .dp-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 310px);
+    z-index: 30;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+    box-shadow: 12px 0 32px rgba(15, 23, 42, 0.25);
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .dp-sidebar.open { transform: translateX(0); }
+  .dp-sidebar .dp-input, .dp-sidebar .dp-select { font-size: 16px; }
+
+  .dp-statusbar {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+  .dp-stats {
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dp-stats::-webkit-scrollbar { display: none; }
+  .dp-pill { white-space: nowrap; font-size: 11px; padding: 2px 8px; }
+
+  .dp-grid-wrap { padding: 10px; }
+  .dp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dp-card { border-radius: 11px; }
+  .dp-card-body { padding: 8px; gap: 3px; }
+  .dp-card-title { font-size: 12px; min-height: 31px; }
+  .dp-price-now { font-size: 13.5px; }
+  .dp-price-old { font-size: 11px; }
+  .dp-metrics { font-size: 10px; gap: 5px; padding: 4px 5px; }
+  .dp-seller-row { font-size: 10px; flex-wrap: wrap; gap: 4px; }
+
+  .dp-modal-bg { padding: 10px; }
+  .dp-modal { max-height: 92vh; border-radius: 14px; }
+  .dp-modal-left { min-height: 220px; }
+  .dp-modal-main-img, .dp-modal-main-img img { max-height: 38vh; }
+  .dp-modal-right { padding: 14px; }
+}
+`;
+  (document.head || document.documentElement).appendChild(styleEl);
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  const SAVED_KEY = 'sds_saved_items_v1';
+  const LEGACY_SAVED_KEY = 'dp_saved_ids';
+  const BLOCKED_SELLERS_KEY = 'sds_blocked_sellers_v1';
+  const SAVED_SEARCHES_KEY = 'sds_saved_searches_v1';
+
+  function loadSavedMap() {
+    const map = new Map();
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVED_KEY) || '{}');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        Object.entries(raw).forEach(([id, item]) => {
+          map.set(Number(id), item);
+        });
+      }
+      // Migrate legacy ID-only list if present
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_SAVED_KEY) || '[]');
+      if (Array.isArray(legacy) && legacy.length) {
+        let changed = false;
+        legacy.forEach((id) => {
+          const numId = Number(id);
+          if (numId && !map.has(numId)) {
+            map.set(numId, { id: numId, _archivedOnly: true });
+            changed = true;
+          }
+        });
+        if (changed) saveSavedMap(map);
+      }
+    } catch (_) {
+      // Ignore corrupted storage
+    }
+    return map;
+  }
+
+  function saveSavedMap(map) {
+    try {
+      const obj = {};
+      map.forEach((val, key) => {
+        obj[String(key)] = val;
+      });
+      localStorage.setItem(SAVED_KEY, JSON.stringify(obj));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
+  function compactItemForArchive(p) {
+    return {
+      id: p.id,
+      title: p.title || '',
+      description: p.description || '',
+      brand: p.brand ? { title: p.brand.title } : null,
+      owner: p.owner ? { nickname: p.owner.nickname } : null,
+      price: p.price,
+      _basePrice: p._basePrice,
+      _finalPrice: p._finalPrice,
+      _discountPct: p._discountPct,
+      _hasPromo: p._hasPromo,
+      _isRealDiscount: p._isRealDiscount,
+      _isMultiBuy: p._isMultiBuy,
+      _promoLabel: p._promoLabel,
+      _url: p._url,
+      _thumb: p._thumb,
+      _freeShip: p._freeShip,
+      _views: p._views,
+      _bids: p._bids,
+      _baskets: p._baskets,
+      _likes: p._likes,
+      _score: p._score,
+      images: p.images ? p.images.slice(0, 5) : [],
+      condition: p.condition,
+      size: p.size,
+      color: p.color,
+      isFlashSale: Boolean(p.isFlashSale),
+      hasCoupon: Boolean(p.hasCoupon),
+      hasMinPriceBadge: Boolean(p.hasMinPriceBadge),
+      allowBidding: Boolean(p.allowBidding),
+      isBoosted: Boolean(p.isBoosted),
+      defected: Boolean(p.defected),
+      _savedAt: Date.now()
+    };
+  }
+
+  function loadBlockedSellers() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(BLOCKED_SELLERS_KEY) || '[]');
+      return new Set(Array.isArray(arr) ? arr.map(s => String(s).toLowerCase()) : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveBlockedSellers(set) {
+    try {
+      localStorage.setItem(BLOCKED_SELLERS_KEY, JSON.stringify([...set]));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
+  function loadSavedSearches() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(SAVED_SEARCHES_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveSavedSearches(list) {
+    try {
+      localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(list));
+    } catch (_) {
+      // Ignore quota errors
+    }
+  }
+
+  function exportBackup() {
+    const savedObj = {};
+    loadSavedMap().forEach((v, k) => { savedObj[String(k)] = v; });
+    return JSON.stringify({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      savedItems: savedObj,
+      blockedSellers: [...loadBlockedSellers()],
+      savedSearches: loadSavedSearches()
+    }, null, 2);
+  }
+
+  function importBackup(jsonText) {
+    const data = JSON.parse(jsonText);
+    if (!data || typeof data !== 'object') throw new Error('Geçersiz yedek dosyası.');
+    if (data.savedItems && typeof data.savedItems === 'object') {
+      const map = new Map();
+      Object.entries(data.savedItems).forEach(([k, v]) => map.set(Number(k), v));
+      saveSavedMap(map);
+    }
+    if (Array.isArray(data.blockedSellers)) {
+      saveBlockedSellers(new Set(data.blockedSellers.map(s => String(s).toLowerCase())));
+    }
+    if (Array.isArray(data.savedSearches)) {
+      saveSavedSearches(data.savedSearches);
+    }
+  }
+
+  SDS.storage = {
+    loadSavedMap,
+    saveSavedMap,
+    compactItemForArchive,
+    loadBlockedSellers,
+    saveBlockedSellers,
+    loadSavedSearches,
+    saveSavedSearches,
+    exportBackup,
+    importBackup
+  };
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  const esc = (s) => String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  function parseTRPrice(val) {
+    if (typeof val === 'number') return val;
+    if (!val) return 0;
+    const s = String(val).replace(/[^\d.,]/g, '');
+    if (!s) return 0;
+    // Handle dot-decimal format like "499.90" when no comma is present
+    if (!s.includes(',') && /^\d+\.\d{1,2}$/.test(s)) {
+      const n = parseFloat(s);
+      return Number.isFinite(n) ? n : 0;
+    }
+    const n = parseFloat(s.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function formatTL(num) {
+    return new Intl.NumberFormat('tr-TR').format(Math.round(num)) + ' TL';
+  }
+
+  function slugifyTR(str) {
+    const map = { 'ç': 'c', 'Ç': 'c', 'ğ': 'g', 'Ğ': 'g', 'ı': 'i', 'İ': 'i', 'I': 'i', 'ö': 'o', 'Ö': 'o', 'ş': 's', 'Ş': 's', 'ü': 'u', 'Ü': 'u' };
+    return String(str || '')
+      .replace(/[çÇğĞıİIöÖşŞüÜ]/g, ch => map[ch] || ch)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function buildProductUrl(p) {
+    const parts = [];
+    const brand = p.brand?.title || '';
+    if (brand && !/^di[gğ]er$/i.test(brand.trim())) parts.push(slugifyTR(brand));
+    parts.push(slugifyTR(p.title || 'urun'));
+    if (p.owner?.nickname) parts.push(slugifyTR(p.owner.nickname));
+    parts.push(String(p.id));
+    return `https://dolap.com/urun/${parts.filter(Boolean).join('-')}`;
+  }
+
+  function enrichProduct(p) {
+    const basePrice = parseTRPrice(p.price);
+    const discPrice = p.promotionInfo?.discountedPrice ? parseTRPrice(p.promotionInfo.discountedPrice) : null;
+    const hasPriceDrop = discPrice !== null && discPrice > 0 && discPrice < basePrice;
+    const finalPrice = hasPriceDrop ? discPrice : basePrice;
+    const discountPct = hasPriceDrop ? Math.round(((basePrice - discPrice) / basePrice) * 100) : 0;
+
+    const promoLabel = p.promotionInfo?.discountLabel || '';
+    const isMultiBuy = /çok\s*al|az\s*öde|alana|sepette/i.test(promoLabel);
+    const isRealDiscount = hasPriceDrop && !isMultiBuy;
+
+    const textBlob = `${p.title || ''} ${p.description || ''}`;
+    const isSuspicious = /\b(whatsapp|whatsap|watsap|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|iban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*teslim|dm\s*(at|den|yaz)|instagram)\b/i.test(textBlob);
+
+    return {
+      ...p,
+      _basePrice: basePrice,
+      _finalPrice: finalPrice,
+      _discountPct: discountPct,
+      _hasPromo: hasPriceDrop || Boolean(p.hasDiscountBadge),
+      _isRealDiscount: isRealDiscount,
+      _isMultiBuy: isMultiBuy,
+      _isSuspicious: isSuspicious,
+      _dealScore: 0,
+      _belowMedianPct: 0,
+      _promoLabel: promoLabel,
+      _url: buildProductUrl(p),
+      _thumb: p.thumbnailImage?.path || p.images?.[0]?.path || '',
+      _freeShip: p.shipmentTerm === 'SELLER_PAYS',
+      _views: p.socialProof?.viewCount || 0,
+      _bids: p.socialProof?.bidCount || 0,
+      _baskets: p.basketCount || 0,
+      _likes: p.likeCount || 0,
+      _score: p.sellerScore || 0
+    };
+  }
+
+  function computeDealScores(items) {
+    const prices = items
+      .filter(p => p._finalPrice > 0 && !p.defected && !p._isSuspicious)
+      .map(p => p._finalPrice)
+      .sort((a, b) => a - b);
+
+    if (prices.length < 4) {
+      items.forEach(p => { p._dealScore = 0; p._belowMedianPct = 0; });
+      return 0;
+    }
+
+    const mid = Math.floor(prices.length / 2);
+    const median = prices.length % 2 !== 0 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+
+    items.forEach(p => {
+      if (median > 0 && p._finalPrice > 0 && p._finalPrice < median && !p.defected && !p._isSuspicious) {
+        const belowPct = Math.round(((median - p._finalPrice) / median) * 100);
+        p._belowMedianPct = belowPct;
+        p._dealScore = belowPct + (p._isRealDiscount ? 15 : 0) + (p._freeShip ? 5 : 0);
+      } else {
+        p._belowMedianPct = 0;
+        p._dealScore = 0;
+      }
+    });
+
+    return median;
+  }
+
+  function extractFacets(items) {
+    const brands = new Map();
+    const colors = new Map();
+    const sizes = new Map();
+
+    items.forEach(p => {
+      const b = p.brand?.title?.trim();
+      if (b) brands.set(b, (brands.get(b) || 0) + 1);
+      const c = p.color?.title?.trim();
+      if (c) colors.set(c, (colors.get(c) || 0) + 1);
+      const s = p.size?.title?.trim();
+      if (s) sizes.set(s, (sizes.get(s) || 0) + 1);
+    });
+
+    const sortEntries = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
+    return {
+      brands: sortEntries(brands),
+      colors: sortEntries(colors),
+      sizes: sortEntries(sizes)
+    };
+  }
+
+  function filterAndSortItems(items, f, savedMap, blockedSellers) {
+    const kw = f.keyword.trim().toLocaleLowerCase('tr-TR');
+    const exList = f.exclude.split(',').map(s => s.trim().toLocaleLowerCase('tr-TR')).filter(Boolean);
+
+    const source = f.onlySaved
+      ? Array.from(savedMap.values()).filter(p => !p._archivedOnly)
+      : items;
+
+    const out = source.filter(p => {
+      if (blockedSellers && p.owner?.nickname && blockedSellers.has(p.owner.nickname.toLowerCase())) {
+        return false;
+      }
+      if (f.minDiscount > 0 && p._discountPct < f.minDiscount) return false;
+      if (f.onlyDiscounted && !p._hasPromo) return false;
+      if (f.onlyRealDiscount && !p._isRealDiscount) return false;
+      if (f.onlyFlash && !p.isFlashSale) return false;
+      if (f.onlyCoupon && !p.hasCoupon) return false;
+      if (f.onlyMinPriceBadge && !p.hasMinPriceBadge) return false;
+      if (f.onlyFreeShip && !p._freeShip) return false;
+      if (f.onlyBiddable && !p.allowBidding) return false;
+      if (f.hideBoosted && p.isBoosted) return false;
+      if (f.hideDefected && p.defected) return false;
+      if (f.hideSuspicious && p._isSuspicious) return false;
+      if (f.onlySaved && !savedMap.has(p.id)) return false;
+      if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
+      if (f.color && (p.color?.title?.trim() || '') !== f.color) return false;
+      if (f.size && (p.size?.title?.trim() || '') !== f.size) return false;
+
+      if (kw || exList.length) {
+        const hay = `${p.title || ''} ${p.description || ''} ${p.brand?.title || ''}`.toLocaleLowerCase('tr-TR');
+        if (kw && !hay.includes(kw)) return false;
+        if (exList.some(ex => hay.includes(ex))) return false;
+      }
+      return true;
+    });
+
+    switch (f.sort) {
+      case 'DEAL_DESC': out.sort((a, b) => b._dealScore - a._dealScore || a._finalPrice - b._finalPrice); break;
+      case 'DISC_DESC': out.sort((a, b) => b._discountPct - a._discountPct || a._finalPrice - b._finalPrice); break;
+      case 'PRICE_ASC': out.sort((a, b) => a._finalPrice - b._finalPrice); break;
+      case 'PRICE_DESC': out.sort((a, b) => b._finalPrice - a._finalPrice); break;
+      case 'LIKES_DESC': out.sort((a, b) => b._likes - a._likes); break;
+      case 'BASKET_DESC': out.sort((a, b) => b._baskets - a._baskets); break;
+      case 'VIEWS_DESC': out.sort((a, b) => b._views - a._views); break;
+      case 'SCORE_DESC': out.sort((a, b) => b._score - a._score); break;
+    }
+    return out;
+  }
+
+  SDS.analyzer = {
+    esc,
+    parseTRPrice,
+    formatTL,
+    slugifyTR,
+    buildProductUrl,
+    enrichProduct,
+    computeDealScores,
+    extractFacets,
+    filterAndSortItems
+  };
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  async function fetchPage(apiState, pageNum, onRetry) {
+    const params = new URLSearchParams();
+    if (apiState.text.trim()) params.set('text', apiState.text.trim());
+    params.set('order', apiState.order || 'SUITABLE');
+    params.set('page', String(pageNum));
+    if (apiState.categoryId) params.set('categoryId', apiState.categoryId);
+    if (apiState.condition) params.set('condition', apiState.condition);
+    if (apiState.minPrice) params.set('minPrice', apiState.minPrice);
+    if (apiState.maxPrice) params.set('maxPrice', apiState.maxPrice);
+
+    const url = `/api/dolap/search?${params.toString()}`;
+    const maxRetries = 3;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      });
+
+      if (res.status === 429) {
+        if (attempt === maxRetries) {
+          throw new Error('RATE_LIMIT');
+        }
+        const retryAfter = parseInt(res.headers.get('Retry-After') || '0', 10);
+        const waitMs = retryAfter > 0 ? retryAfter * 1000 : (2000 * Math.pow(2, attempt));
+        if (onRetry) onRetry(attempt + 1, maxRetries, waitMs);
+        await sleep(waitMs);
+        continue;
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+  }
+
+  SDS.api = {
+    sleep,
+    fetchPage
+  };
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  // Minimal zero-dependency QR code SVG generator (Byte mode, ECC-L, Versions 1-6)
+  // Generates a deterministic scannable matrix for short/medium URLs.
+  const QR = (() => {
+    const EXP = new Uint8Array(512);
+    const LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      EXP[i] = x;
+      LOG[x] = i;
+      x <<= 1;
+      if (x & 256) x ^= 285;
+    }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+    const gfMul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+
+    function rsGenPoly(deg) {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const next = new Array(p.length + 1).fill(0);
+        for (let j = 0; j < p.length; j++) {
+          next[j] ^= p[j];
+          next[j + 1] ^= gfMul(p[j], EXP[i]);
+        }
+        p = next;
+      }
+      return p;
+    }
+
+    function rsEncode(data, ecLen) {
+      const gen = rsGenPoly(ecLen);
+      const res = new Uint8Array(data.length + ecLen);
+      res.set(data);
+      for (let i = 0; i < data.length; i++) {
+        const coef = res[i];
+        if (coef !== 0) {
+          for (let j = 0; j < gen.length; j++) {
+            res[i + j] ^= gfMul(gen[j], coef);
+          }
+        }
+      }
+      return res.slice(data.length);
+    }
+
+    // Version capacities for Byte mode, ECC-L: [totalDataBytes, ecBytes]
+    const VERSIONS = [
+      null,
+      [19, 7],   // V1: 21x21
+      [34, 10],  // V2: 25x25
+      [55, 15],  // V3: 29x29
+      [80, 20],  // V4: 33x33
+      [108, 26], // V5: 37x37
+      [136, 36]  // V6: 41x41 (single block approx)
+    ];
+
+    const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34]];
+
+    function encode(text) {
+      const bytes = new TextEncoder().encode(text);
+      let ver = 1;
+      while (ver < VERSIONS.length && bytes.length + 2 > VERSIONS[ver][0]) ver++;
+      if (ver >= VERSIONS.length) return null;
+
+      const [dataCap, ecLen] = VERSIONS[ver];
+      const size = ver * 4 + 17;
+
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+
+      pushBits(0b0100, 4); // Byte mode
+      pushBits(bytes.length, 8);
+      for (const b of bytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const data = new Uint8Array(dataCap);
+      for (let i = 0; i < bits.length / 8; i++) {
+        let byte = 0;
+        for (let b = 0; b < 8; b++) byte = (byte << 1) | bits[i * 8 + b];
+        data[i] = byte;
+      }
+      for (let i = bits.length / 8, pad = 0; i < dataCap; i++, pad++) {
+        data[i] = pad % 2 === 0 ? 0xec : 0x11;
+      }
+
+      const ec = rsEncode(data, ecLen);
+      const codewords = new Uint8Array(dataCap + ecLen);
+      codewords.set(data);
+      codewords.set(ec, dataCap);
+
+      const mod = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+      const setFinder = (r, c) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const rr = r + dr, cc = c + dc;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            const inInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+            const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+            mod[rr][cc] = inOuter && (onBorder || inInner) ? 1 : 0;
+          }
+        }
+      };
+
+      setFinder(0, 0);
+      setFinder(0, size - 7);
+      setFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        mod[6][i] = i % 2 === 0 ? 1 : 0;
+        mod[i][6] = i % 2 === 0 ? 1 : 0;
+      }
+      mod[size - 8][8] = 1;
+
+      const al = ALIGN[ver];
+      if (al.length) {
+        const r = al[1], c = al[1];
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            mod[r + dr][c + dc] = (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)) ? 1 : 0;
+          }
+        }
+      }
+
+      // Reserve format info
+      for (let i = 0; i < 9; i++) {
+        if (mod[8][i] === -1) mod[8][i] = 0;
+        if (mod[i][8] === -1) mod[i][8] = 0;
+      }
+      for (let i = size - 8; i < size; i++) {
+        if (mod[8][i] === -1) mod[8][i] = 0;
+        if (mod[i][8] === -1) mod[i][8] = 0;
+      }
+
+      // Place data bits (mask 0: (r + c) % 2 === 0)
+      let bitIdx = 0;
+      const totalBits = codewords.length * 8;
+      let dir = -1;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let i = 0; i < size; i++) {
+          const row = dir === -1 ? size - 1 - i : i;
+          for (let d = 0; d < 2; d++) {
+            const c = col - d;
+            if (mod[row][c] !== -1) continue;
+            let bit = 0;
+            if (bitIdx < totalBits) {
+              bit = (codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            if ((row + c) % 2 === 0) bit ^= 1;
+            mod[row][c] = bit;
+          }
+        }
+        dir *= -1;
+      }
+
+      // Format info for ECC-L (01), Mask 0 (000) -> 0x77c4 (15 bits)
+      const fmt = 0x77c4;
+      for (let i = 0; i < 15; i++) {
+        const b = (fmt >> (14 - i)) & 1;
+        if (i < 6) mod[8][i] = b;
+        else if (i < 8) mod[8][i + 1] = b;
+        else mod[8][size - 15 + i] = b;
+
+        if (i < 8) mod[size - 1 - i][8] = b;
+        else if (i < 9) mod[15 - i][8] = b;
+        else mod[14 - i][8] = b;
+      }
+
+      return mod;
+    }
+
+    function toSVG(text, pxSize = 110) {
+      const mat = encode(text);
+      if (!mat) return '';
+      const n = mat.length;
+      let paths = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (mat[r][c] === 1) paths += `M${c},${r}h1v1h-1z`;
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${pxSize}" height="${pxSize}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${paths}" fill="#0f172a"/></svg>`;
+    }
+
+    return { toSVG };
+  })();
+
+  SDS.qrcode = QR;
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = (window.__SDS = window.__SDS || {});
+
+  const CATEGORIES = [
+    { id: '', label: 'Tüm Kategoriler' },
+    { id: '60005', label: 'Giyim' },
+    { id: '60000', label: 'Aksesuar' },
+    { id: '60002', label: 'Ayakkabı' },
+    { id: '60003', label: 'Elektronik' },
+    { id: '60004', label: 'Ev ve Yaşam' },
+    { id: '60001', label: 'Anne & Bebek & Çocuk' },
+    { id: '60006', label: 'Kitap & Kırtasiye & Hobi' },
+    { id: '60007', label: 'Kozmetik' },
+    { id: '60010', label: 'Spor Aletleri' },
+    { id: '60008', label: 'Otomobil & Motosiklet' },
+    { id: '60009', label: 'Pet Shop' }
+  ];
+
+  const CONDITIONS = {
+    NEW_WITH_TAGS: 'Yeni & Etiketli',
+    LIKE_NEW: 'Yeni',
+    GENTLY_WORN: 'Az Kullanılmış'
+  };
+
+  const CHUNK_SIZE = 60;
+  let currentFiltered = [];
+  let renderedCount = 0;
+  let observer = null;
+
+  const $ = (id) => document.getElementById(id);
+  const parser = new DOMParser();
+
+  function toFragment(html, isTableRow = false) {
+    const wrapped = isTableRow ? `<table><tbody>${html}</tbody></table>` : html;
+    const doc = parser.parseFromString(wrapped, 'text/html');
+    const source = isTableRow ? doc.querySelector('tbody') : doc.body;
+    const frag = document.createDocumentFragment();
+    while (source && source.firstChild) {
+      frag.appendChild(source.firstChild);
+    }
+    return frag;
+  }
+
+  function setHTML(el, html) {
+    if (!el) return;
+    el.replaceChildren(toFragment(html, el.tagName === 'TBODY'));
+  }
+
+  function appendHTML(el, html) {
+    if (!el) return;
+    el.appendChild(toFragment(html, el.tagName === 'TBODY'));
+  }
+
+  function buildShell(state) {
+    ['dp-fab', 'dp-root'].forEach(id => document.getElementById(id)?.remove());
+
+    const fab = document.createElement('button');
+    fab.id = 'dp-fab';
+    fab.textContent = '🛍️ Fırsat Tarayıcı';
+    document.documentElement.appendChild(fab);
+
+    const root = document.createElement('div');
+    root.id = 'dp-root';
+    setHTML(root, `
+      <div class="dp-topbar">
+        <div class="dp-topbar-head">
+          <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ Filtreler</button>
+          <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
+        </div>
+        <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+        <div class="dp-topbar-actions">
+          <select id="dp-order" class="dp-select">
+            <option value="SUITABLE">Önerilen</option>
+            <option value="PRICE_ASC">Fiyat: Artan</option>
+            <option value="PRICE_DESC">Fiyat: Azalan</option>
+            <option value="NEWEST">En Yeniler</option>
+            <option value="MOST_LIKED">En Çok Beğenilen</option>
+          </select>
+          <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
+          <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
+          <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1000)</button>
+          <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
+          <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
+          <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
+          <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
+          <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+        </div>
+      </div>
+
+      <div class="dp-body">
+        <div class="dp-sidebar-backdrop" id="dp-sidebar-backdrop"></div>
+        <aside class="dp-sidebar" id="dp-sidebar">
+          <div class="dp-mobile-only" style="justify-content:space-between;width:100%;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+            <b style="font-size:14px;">Filtreler & Sıralama</b>
+            <button id="dp-sidebar-close" class="dp-btn dp-btn-primary" style="padding:5px 12px;font-size:12px;">✓ Uygula</button>
+          </div>
+          <div>
+            <div class="dp-sec-title">Sunucu Filtreleri (API)</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <select id="dp-cat" class="dp-select">
+                ${CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
+              </select>
+              <select id="dp-cond" class="dp-select">
+                <option value="">Tüm Durumlar</option>
+                <option value="NEW_WITH_TAGS">Yeni & Etiketli</option>
+                <option value="LIKE_NEW">Yeni</option>
+                <option value="GENTLY_WORN">Az Kullanılmış</option>
+              </select>
+              <div class="dp-row">
+                <input id="dp-minp" class="dp-input" type="number" min="0" placeholder="Min TL" />
+                <input id="dp-maxp" class="dp-input" type="number" min="0" placeholder="Max TL" />
+              </div>
+              <button id="dp-apply-api" class="dp-btn dp-btn-primary">Filtrelerle Ara</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Anlık Sıralama (Çekilenler)</div>
+            <select id="dp-local-sort" class="dp-select" style="width:100%;">
+              <option value="API">API Sırası</option>
+              <option value="DEAL_DESC">🔥 Piyasa Altı Fırsat</option>
+              <option value="DISC_DESC">En Yüksek İndirim %</option>
+              <option value="PRICE_ASC">En Düşük Fiyat</option>
+              <option value="PRICE_DESC">En Yüksek Fiyat</option>
+              <option value="LIKES_DESC">En Çok Beğeni</option>
+              <option value="BASKET_DESC">En Çok Sepette</option>
+              <option value="VIEWS_DESC">En Çok Görüntülenen</option>
+              <option value="SCORE_DESC">Satıcı Puanı</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Fırsat & İndirim Filtreleri</div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:12px;color:#475569;display:flex;justify-content:space-between;">
+                <span>Min İndirim Oranı</span><b id="dp-mindisc-val">%0</b>
+              </label>
+              <input id="dp-mindisc" type="range" min="0" max="80" step="5" value="0" style="width:100%;accent-color:#0ea578;" />
+            </div>
+            <label class="dp-check"><input type="checkbox" id="dp-f-realdisc" /> <span>Gerçek İndirim (Çok Al Hariç)</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-disc" /> <span>Tüm İndirim / Kampanyalar</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-flash" /> <span>⚡ Flash İndirim</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-coupon" /> <span>🎟️ Kuponlu Ürünler</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-minprice" /> <span>📉 En Düşük Fiyat Rozetli</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-freeship" /> <span>📦 Ücretsiz Kargo</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-bid" /> <span>🤝 Teklife Açık</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Dinamik Filtreler (Çekilenler)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="dp-f-brand" class="dp-select"><option value="">Tüm Markalar</option></select>
+              <select id="dp-f-color" class="dp-select"><option value="">Tüm Renkler</option></select>
+              <select id="dp-f-size" class="dp-select"><option value="">Tüm Bedenler</option></select>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Kayıtlı Aramalar</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="dp-saved-searches" class="dp-select"><option value="">Kayıtlı arama seç...</option></select>
+              <div class="dp-row">
+                <button id="dp-save-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">💾 Kaydet</button>
+                <button id="dp-del-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">🗑️ Sil</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Satıcı Kara Listesi</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;">
+              <span id="dp-blocked-count">Engelli: 0 satıcı</span>
+              <button id="dp-clear-blocked" class="dp-btn" style="padding:4px 8px;font-size:11px;">Temizle</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="dp-sec-title">Kelime Filtresi (Başlık/Açıklama)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <input id="dp-kw" class="dp-input" type="text" placeholder="İçersin: ör. keten, deri, sıfır" />
+              <input id="dp-ex" class="dp-input" type="text" placeholder="Hariç tut: ör. defolu, replika" />
+            </div>
+          </div>
+
+          <button id="dp-reset-local" class="dp-btn">Yerel Filtreleri Sıfırla</button>
+          <div class="dp-row">
+            <button id="dp-export-json" class="dp-btn" style="font-size:11.5px;">💾 Yedekle (JSON)</button>
+            <button id="dp-import-json" class="dp-btn" style="font-size:11.5px;">📂 Yükle</button>
+            <input id="dp-import-file" type="file" accept="application/json" style="display:none;" />
+          </div>
+        </aside>
+
+        <main class="dp-main">
+          <div class="dp-statusbar">
+            <div class="dp-stats" id="dp-stats">Hazır.</div>
+            <div id="dp-progress" style="font-weight:600;color:#0a8560;"></div>
+          </div>
+
+          <div class="dp-grid-wrap" id="dp-grid-wrap">
+            <div class="dp-grid" id="dp-grid"></div>
+            <div id="dp-sentinel" class="dp-sentinel"></div>
+            <div class="dp-footer-bar">
+              <button id="dp-more1" class="dp-btn">+60 Ürün</button>
+              <button id="dp-more5" class="dp-btn">+200 Ürün</button>
+              <button id="dp-more15" class="dp-btn">+500 Ürün</button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <div class="dp-modal-bg" id="dp-modal-bg">
+        <div class="dp-modal" id="dp-modal"></div>
+      </div>
+    `);
+    document.documentElement.appendChild(root);
+
+    $('dp-q').value = state.api.text;
+    return { fab, root };
+  }
+
+  function renderCardHTML(p, savedMap) {
+    const { esc, formatTL } = SDS.analyzer;
+    const isSaved = savedMap.has(p.id);
+    const badges = [];
+    if (p._discountPct > 0) {
+      badges.push(`<span class="dp-badge dp-b-disc">-${p._discountPct}%${p._isMultiBuy ? ' (Çok Al)' : ''}</span>`);
+    }
+    if (p._belowMedianPct >= 25) badges.push(`<span class="dp-badge dp-b-deal">🔥 %${p._belowMedianPct} Piyasa Altı</span>`);
+    if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
+      badges.push(`<span class="dp-badge dp-b-pricedrop">📉 Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
+    }
+    if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
+    if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
+    if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
+    if (p.hasMinPriceBadge) badges.push(`<span class="dp-badge dp-b-min">En Düşük</span>`);
+    if (p.isBoosted) badges.push(`<span class="dp-badge dp-b-boost">Öne Çıkan</span>`);
+    if (p.defected) badges.push(`<span class="dp-badge dp-b-defect">Kusurlu</span>`);
+
+    return `
+      <article class="dp-card" data-id="${p.id}">
+        <div class="dp-thumb" data-open="${p.id}">
+          <img loading="lazy" src="${esc(p._thumb)}" alt="${esc(p.title)}" />
+          <div class="dp-badges-tl">${badges.join('')}</div>
+          <button class="dp-save-btn ${isSaved ? 'saved' : ''}" data-save="${p.id}" title="Kaydet">${isSaved ? '★' : '☆'}</button>
+        </div>
+        <div class="dp-card-body">
+          <div class="dp-card-brand">${esc(p.brand?.title || 'Marka Yok')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
+          <div class="dp-card-title" data-open="${p.id}" title="${esc(p.title)}">${esc(p.title)}</div>
+          <div class="dp-card-price">
+            <span class="dp-price-now">${formatTL(p._finalPrice)}</span>
+            ${p._discountPct > 0 ? `<span class="dp-price-old">${formatTL(p._basePrice)}</span>` : ''}
+            ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
+          </div>
+          <div class="dp-meta-row">
+            <span>${esc(CONDITIONS[p.condition] || p.condition || '')}</span>
+            <span>${p._freeShip ? '📦 Ücretsiz Kargo' : (p.allowBidding ? '🤝 Teklife Açık' : '')}</span>
+          </div>
+          <div class="dp-metrics">
+            <span title="Beğeni">❤️ ${p._likes}</span>
+            <span title="Sepette">🛒 ${p._baskets}</span>
+            <span title="Görüntülenme">👁️ ${p._views}</span>
+            ${p._bids ? `<span title="Teklif">💬 ${p._bids}</span>` : ''}
+          </div>
+          <div class="dp-seller-row">
+            <span>
+              @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
+            </span>
+            <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderTableRowHTML(p, savedMap) {
+    const { esc, formatTL } = SDS.analyzer;
+    const isSaved = savedMap.has(p.id);
+    return `
+      <tr data-id="${p.id}">
+        <td><img class="dp-table-thumb" data-open="${p.id}" src="${esc(p._thumb)}" loading="lazy" alt="" /></td>
+        <td>
+          <div style="font-size:11px;font-weight:700;color:#64748b;">${esc(p.brand?.title || '-')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
+          <div style="font-weight:600;color:#0f172a;cursor:pointer;max-width:280px;" data-open="${p.id}">${esc(p.title)}</div>
+        </td>
+        <td>
+          <b style="color:#dc2626;">${formatTL(p._finalPrice)}</b>
+          ${p._discountPct > 0 ? `<div style="font-size:11px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</div>` : ''}
+        </td>
+        <td>${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : '-'}</td>
+        <td>${p._belowMedianPct >= 25 ? `<span class="dp-badge dp-b-deal">-%${p._belowMedianPct}</span>` : '-'}</td>
+        <td style="white-space:nowrap;">❤️ ${p._likes} &nbsp; 🛒 ${p._baskets} &nbsp; 👁️ ${p._views}</td>
+        <td>@${esc(p.owner?.nickname || '-')}</td>
+        <td style="white-space:nowrap;">
+          <button class="dp-btn" style="padding:4px 8px;font-size:12px;" data-save="${p.id}">${isSaved ? '★' : '☆'}</button>
+          <a class="dp-btn dp-btn-primary" style="padding:4px 8px;font-size:12px;text-decoration:none;" href="${esc(p._url)}" target="_blank" rel="noopener">Git ↗</a>
+        </td>
+      </tr>
+    `;
+  }
+
+  function appendNextChunk(state, customSize = CHUNK_SIZE) {
+    if (renderedCount >= currentFiltered.length) return;
+    const limit = Math.max(1, customSize);
+    const slice = currentFiltered.slice(renderedCount, renderedCount + limit);
+    if (state.viewMode === 'table') {
+      const tbody = $('dp-tbody');
+      if (tbody) appendHTML(tbody, slice.map(p => renderTableRowHTML(p, state.savedMap)).join(''));
+    } else {
+      const grid = $('dp-grid');
+      appendHTML(grid, slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
+    }
+    renderedCount += slice.length;
+  }
+
+  function isSamePrefix(oldList, newList, count) {
+    if (count <= 0 || newList.length < count || oldList.length < count) return false;
+    for (let i = 0; i < count; i++) {
+      if (oldList[i]?.id !== newList[i]?.id) return false;
+    }
+    return true;
+  }
+
+  function ensureObserver(state) {
+    if (observer) observer.disconnect();
+    const sentinel = $('dp-sentinel');
+    const wrap = $('dp-grid-wrap');
+    if (!sentinel || !wrap) return;
+
+    observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        appendNextChunk(state);
+      }
+    }, { root: wrap, rootMargin: '400px' });
+
+    observer.observe(sentinel);
+  }
+
+  function updateDynamicFacets(state) {
+    const { esc } = SDS.analyzer;
+    const facets = SDS.analyzer.extractFacets(state.items);
+    const fill = (id, list, current, defaultLabel) => {
+      const el = $(id);
+      if (!el) return;
+      const top = list.slice(0, 60);
+      if (current && !top.some(x => x.name === current)) {
+        top.push({ name: current, count: 0 });
+      }
+      setHTML(el, `<option value="">${defaultLabel}</option>` +
+        top.map(x => `<option value="${esc(x.name)}">${esc(x.name)}${x.count ? ` (${x.count})` : ''}</option>`).join(''));
+      el.value = current || '';
+    };
+    fill('dp-f-brand', facets.brands, state.local.brand, 'Tüm Markalar');
+    fill('dp-f-color', facets.colors, state.local.color, 'Tüm Renkler');
+    fill('dp-f-size', facets.sizes, state.local.size, 'Tüm Bedenler');
+    const blkEl = $('dp-blocked-count');
+    if (blkEl) blkEl.textContent = `Engelli: ${state.blockedSellers.size} satıcı`;
+    const ssEl = $('dp-saved-searches');
+    if (ssEl && Array.isArray(state.savedSearches)) {
+      const cur = ssEl.value;
+      setHTML(ssEl, `<option value="">Kayıtlı arama seç (${state.savedSearches.length})</option>` +
+        state.savedSearches.map((s, idx) => `<option value="${idx}">${esc(s.name)}</option>`).join(''));
+      ssEl.value = cur;
+    }
+  }
+
+  function render(state, opts = {}) {
+    const { preserveScroll = false, appendOnly = false } = opts;
+    const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
+    const promoCount = state.items.filter(p => p._hasPromo).length;
+    const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
+    const flashCount = state.items.filter(p => p.isFlashSale).length;
+
+    setHTML($('dp-stats'), `
+      <span class="dp-pill">Çekilen: <b>${state.items.length}</b> / ${state.totalCount ? state.totalCount.toLocaleString('tr-TR') + '+' : '?'}</span>
+      <span class="dp-pill dp-pill-green">Gösterilen: <b>${filtered.length}</b></span>
+      <span class="dp-pill dp-pill-red">Gerçek İndirim: <b>${realDiscCount}</b> (Toplam Kampanya: ${promoCount})</span>
+      ${flashCount ? `<span class="dp-pill">⚡ Flash: <b>${flashCount}</b></span>` : ''}
+      <span>Sayfa: ${state.nextPage}${state.totalPages ? '/' + state.totalPages : ''}</span>
+    `);
+
+    const grid = $('dp-grid');
+    const wrap = $('dp-grid-wrap');
+    const prevScrollTop = wrap ? wrap.scrollTop : 0;
+    const prevRendered = renderedCount;
+    const prevFiltered = currentFiltered;
+    const expectedClass = state.viewMode === 'table' ? 'dp-table-wrap' : 'dp-grid';
+
+    // Seamless in-place append when existing rendered items remain in exact order
+    if (
+      appendOnly &&
+      prevRendered > 0 &&
+      grid.className === expectedClass &&
+      isSamePrefix(prevFiltered, filtered, prevRendered)
+    ) {
+      const wasAllRendered = prevRendered >= prevFiltered.length;
+      currentFiltered = filtered;
+      if (wasAllRendered && renderedCount < currentFiltered.length) {
+        appendNextChunk(state, CHUNK_SIZE);
+      }
+      ensureObserver(state);
+      return;
+    }
+
+    currentFiltered = filtered;
+    renderedCount = 0;
+    grid.replaceChildren();
+
+    if (!filtered.length) {
+      grid.className = 'dp-grid';
+      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
+        ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat" butonuna tıkla.'}
+      </div>`);
+      return;
+    }
+
+    if (state.viewMode === 'table') {
+      grid.className = 'dp-table-wrap';
+      setHTML(grid, `
+        <table class="dp-table">
+          <thead>
+            <tr>
+              <th>Görsel</th><th>Ürün</th><th>Fiyat</th><th>İndirim</th><th>Piyasa Altı</th><th>Etkileşim</th><th>Satıcı</th><th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="dp-tbody"></tbody>
+        </table>
+      `);
+    } else {
+      grid.className = 'dp-grid';
+    }
+
+    if (preserveScroll || appendOnly) {
+      const delta = Math.max(0, filtered.length - prevFiltered.length);
+      const targetCount = Math.max(CHUNK_SIZE, prevRendered + (appendOnly ? Math.min(delta, CHUNK_SIZE) : 0));
+      appendNextChunk(state, targetCount);
+      if (wrap) wrap.scrollTop = prevScrollTop;
+    } else {
+      appendNextChunk(state, CHUNK_SIZE);
+      if (wrap) wrap.scrollTop = 0;
+    }
+    ensureObserver(state);
+  }
+
+  function renderModal(state) {
+    const p = state.modalItem;
+    if (!p) return;
+    const { esc, formatTL } = SDS.analyzer;
+    const imgs = (p.images?.length ? p.images.map(i => i.path) : [p._thumb]).filter(Boolean);
+    const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
+
+    setHTML($('dp-modal'), `
+      <div class="dp-modal-left">
+        <div class="dp-modal-main-img"><img src="${esc(activeImg)}" alt="" /></div>
+        <div class="dp-modal-thumbs">
+          ${imgs.map((src, idx) => `<img src="${esc(src)}" class="${idx === state.modalImgIdx ? 'active' : ''}" data-mimg="${idx}" />`).join('')}
+        </div>
+      </div>
+      <div class="dp-modal-right">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${p.color?.title ? '• ' + esc(p.color.title) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
+            <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
+          </div>
+          <button id="dp-m-close" class="dp-btn">✕</button>
+        </div>
+
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:24px;font-weight:800;color:#dc2626;">${formatTL(p._finalPrice)}</span>
+          ${p._discountPct > 0 ? `<span style="font-size:15px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</span>` : ''}
+          ${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : ''}
+          ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
+        </div>
+
+        <div class="dp-metrics">
+          <span>❤️ ${p._likes} Beğeni</span>
+          <span>🛒 ${p._baskets} Sepet</span>
+          <span>👁️ ${p._views} Görüntüleme</span>
+          <span>💬 ${p._bids} Teklif</span>
+        </div>
+
+        <div style="font-size:12.5px;color:#475569;">
+          <b>Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} •
+          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'} •
+          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} (Puan: ${p._score || '-'})
+        </div>
+
+        <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+
+        ${SDS.qrcode ? `<div class="dp-qr-box">
+          <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
+          <div><b>Mobilde Aç (QR)</b><br/>Telefon kamerasıyla okutup ilanı doğrudan Dolap uygulamasında açabilirsin.</div>
+        </div>` : ''}
+
+        <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
+          <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
+          <button id="dp-m-save" class="dp-btn">${state.savedMap.has(p.id) ? '★ Kaydedildi' : '☆ Kaydet'}</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function openModal(state, id) {
+    const item = state.items.find(x => x.id === id) || state.savedMap.get(id);
+    if (!item) return;
+    state.modalItem = item;
+    state.modalImgIdx = 0;
+    renderModal(state);
+    $('dp-modal-bg').classList.add('open');
+  }
+
+  function closeModal(state) {
+    $('dp-modal-bg').classList.remove('open');
+    state.modalItem = null;
+  }
+
+  SDS.ui = {
+    buildShell,
+    render,
+    updateDynamicFacets,
+    openModal,
+    renderModal,
+    closeModal
+  };
+})();
+
+(() => {
+  'use strict';
+
+  const SDS = window.__SDS;
+  if (!SDS || !SDS.storage || !SDS.analyzer || !SDS.api || !SDS.ui) {
+    console.error('[Secondhand Deal Scanner] Required modules failed to load.');
+    return;
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    open: false,
+    viewMode: 'grid',
+    watchTimer: null,
+    items: [],
+    seenIds: new Set(),
+    savedMap: SDS.storage.loadSavedMap(),
+    blockedSellers: SDS.storage.loadBlockedSellers(),
+    savedSearches: SDS.storage.loadSavedSearches(),
+    nextPage: 0,
+    totalCount: 0,
+    totalPages: 0,
+    hasMore: true,
+    scanning: false,
+    stopRequested: false,
+    modalItem: null,
+    modalImgIdx: 0,
+    api: {
+      text: new URLSearchParams(location.search).get('text') || '',
+      order: 'SUITABLE',
+      categoryId: '',
+      condition: '',
+      minPrice: '',
+      maxPrice: ''
+    },
+    local: {
+      minDiscount: 0,
+      onlyRealDiscount: false,
+      onlyDiscounted: false,
+      onlyFlash: false,
+      onlyCoupon: false,
+      onlyMinPriceBadge: false,
+      onlyFreeShip: false,
+      onlyBiddable: false,
+      hideBoosted: false,
+      hideDefected: false,
+      hideSuspicious: false,
+      onlySaved: false,
+      brand: '',
+      color: '',
+      size: '',
+      keyword: '',
+      exclude: '',
+      sort: 'API'
+    }
+  };
+
+  const { fab, root } = SDS.ui.buildShell(state);
+
+  // Keep UI mounted if site scripts/hydration remove it
+  setInterval(() => {
+    if (!document.getElementById('dp-fab')) document.documentElement.appendChild(fab);
+    if (!document.getElementById('dp-root')) document.documentElement.appendChild(root);
+  }, 800);
+
+  function setMobileSidebar(open) {
+    $('dp-sidebar')?.classList.toggle('open', open);
+    $('dp-sidebar-backdrop')?.classList.toggle('open', open);
+  }
+
+  function setScanningUI(active, msg = '') {
+    state.scanning = active;
+    $('dp-stop-btn').style.display = active ? 'inline-block' : 'none';
+    ['dp-search-btn', 'dp-scan5-btn', 'dp-scan25-btn', 'dp-slice-btn', 'dp-apply-api', 'dp-more1', 'dp-more5', 'dp-more15']
+      .forEach(id => { $(id).disabled = active; });
+    $('dp-progress').textContent = msg;
+  }
+
+  async function loadPages(count, reset = false) {
+    if (state.scanning) return;
+
+    if (reset) {
+      state.items = [];
+      state.seenIds.clear();
+      state.nextPage = 0;
+      state.hasMore = true;
+      state.totalCount = 0;
+      state.totalPages = 0;
+      $('dp-grid-wrap').scrollTop = 0;
+    }
+
+    if (!state.hasMore) {
+      $('dp-progress').textContent = 'Bu sorguda daha fazla sayfa kalmadı.';
+      return;
+    }
+
+    state.stopRequested = false;
+    setScanningUI(true, 'Tarama başlatılıyor...');
+
+    try {
+      for (let i = 0; i < count; i++) {
+        if (state.stopRequested || !state.hasMore) break;
+        const page = state.nextPage;
+        $('dp-progress').textContent = `Sayfa ${page + 1} çekiliyor... (${state.items.length} ürün)`;
+
+        const data = await SDS.api.fetchPage(state.api, page, (attempt, maxRetries, waitMs) => {
+          $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+        });
+
+        const products = Array.isArray(data?.products) ? data.products : [];
+        const pageInfo = data?.pageInfo || {};
+
+        if (pageInfo.totalCount) state.totalCount = pageInfo.totalCount;
+        if (pageInfo.totalPages) state.totalPages = pageInfo.totalPages;
+
+        for (const raw of products) {
+          if (!state.seenIds.has(raw.id)) {
+            state.seenIds.add(raw.id);
+            const enriched = SDS.analyzer.enrichProduct(raw);
+            const saved = state.savedMap.get(raw.id);
+            if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
+              enriched._priceDroppedFrom = saved._finalPrice;
+            }
+            state.items.push(enriched);
+          }
+        }
+
+        state.nextPage = page + 1;
+        state.hasMore = pageInfo.hasNext !== false && products.length > 0;
+
+        SDS.analyzer.computeDealScores(state.items);
+        SDS.ui.updateDynamicFacets(state);
+        SDS.ui.render(state, { appendOnly: !reset || i > 0 });
+
+        if (i < count - 1 && state.hasMore && !state.stopRequested) {
+          await SDS.api.sleep(320);
+        }
+      }
+
+      $('dp-progress').textContent = state.stopRequested
+        ? `Durduruldu. Toplam ${state.items.length} ürün.`
+        : `Tamamlandı. Toplam ${state.items.length} ürün yüklendi.`;
+    } catch (err) {
+      $('dp-progress').textContent = err.message === 'RATE_LIMIT'
+        ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+200 Ürün" ile devam edebilirsin.'
+        : `Hata: ${err.message}`;
+    } finally {
+      setScanningUI(false, $('dp-progress').textContent);
+    }
+  }
+
+  async function loadSlicedScan() {
+    if (state.scanning) return;
+    syncApiInputs();
+    state.items = [];
+    state.seenIds.clear();
+    state.nextPage = 0;
+    state.hasMore = false;
+    $('dp-grid-wrap').scrollTop = 0;
+    state.stopRequested = false;
+
+    const slices = [
+      ['0', '250'],
+      ['250', '500'],
+      ['500', '1000'],
+      ['1000', '2500'],
+      ['2500', '']
+    ];
+
+    setScanningUI(true, 'Fiyat dilimli tarama başlatılıyor...');
+    let firstSliceBatch = true;
+    try {
+      for (const [minP, maxP] of slices) {
+        if (state.stopRequested) break;
+        const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
+        for (let page = 0; page < 4; page++) {
+          if (state.stopRequested) break;
+          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/4)... (${state.items.length} ürün)`;
+          const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
+            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+          });
+          const products = Array.isArray(data?.products) ? data.products : [];
+          for (const raw of products) {
+            if (!state.seenIds.has(raw.id)) {
+              state.seenIds.add(raw.id);
+              const enriched = SDS.analyzer.enrichProduct(raw);
+              const saved = state.savedMap.get(raw.id);
+              if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
+                enriched._priceDroppedFrom = saved._finalPrice;
+              }
+              state.items.push(enriched);
+            }
+          }
+          SDS.analyzer.computeDealScores(state.items);
+          SDS.ui.updateDynamicFacets(state);
+          SDS.ui.render(state, { appendOnly: !firstSliceBatch });
+          firstSliceBatch = false;
+          if (data?.pageInfo?.hasNext === false || !products.length) break;
+          await SDS.api.sleep(320);
+        }
+      }
+      $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
+    } catch (err) {
+      $('dp-progress').textContent = `Hata: ${err.message}`;
+    } finally {
+      setScanningUI(false, $('dp-progress').textContent);
+    }
+  }
+
+  function toggleSave(id) {
+    const nowSaved = !state.savedMap.has(id);
+    if (!nowSaved) {
+      state.savedMap.delete(id);
+    } else {
+      const item = state.items.find(x => x.id === id);
+      if (item) {
+        state.savedMap.set(id, SDS.storage.compactItemForArchive(item));
+      }
+    }
+    SDS.storage.saveSavedMap(state.savedMap);
+
+    if (state.local.onlySaved) {
+      SDS.ui.render(state, { preserveScroll: true });
+    } else {
+      document.querySelectorAll(`[data-save="${id}"]`).forEach(btn => {
+        btn.classList.toggle('saved', nowSaved);
+        btn.textContent = nowSaved ? '★' : '☆';
+      });
+    }
+    if (state.modalItem?.id === id) SDS.ui.renderModal(state);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.documentElement.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function exportCSV() {
+    const rows = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
+    const headers = ['ID', 'Marka', 'Başlık', 'Fiyat', 'EskiFiyat', 'İndirim%', 'Gerçekİndirim', 'Etiket', 'Durum', 'Beğeni', 'Sepet', 'Görüntülenme', 'Satıcı', 'Link'];
+    const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      headers.join(','),
+      ...rows.map(p => [
+        p.id,
+        p.brand?.title || '',
+        p.title,
+        p._finalPrice,
+        p._basePrice,
+        p._discountPct,
+        p._isRealDiscount ? 'Evet' : 'Hayır',
+        p._promoLabel,
+        p.condition,
+        p._likes,
+        p._baskets,
+        p._views,
+        p.owner?.nickname || '',
+        p._url
+      ].map(csvEscape).join(','))
+    ];
+    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    downloadBlob(blob, `deal-scanner-${Date.now()}.csv`);
+  }
+
+  function syncApiInputs() {
+    state.api.text = $('dp-q').value;
+    state.api.order = $('dp-order').value;
+    state.api.categoryId = $('dp-cat').value;
+    state.api.condition = $('dp-cond').value;
+    state.api.minPrice = $('dp-minp').value.trim();
+    state.api.maxPrice = $('dp-maxp').value.trim();
+  }
+
+  function syncLocalInputs() {
+    state.local.minDiscount = Number($('dp-mindisc').value);
+    $('dp-mindisc-val').textContent = `%${state.local.minDiscount}`;
+    state.local.onlyRealDiscount = $('dp-f-realdisc').checked;
+    state.local.onlyDiscounted = $('dp-f-disc').checked;
+    state.local.onlyFlash = $('dp-f-flash').checked;
+    state.local.onlyCoupon = $('dp-f-coupon').checked;
+    state.local.onlyMinPriceBadge = $('dp-f-minprice').checked;
+    state.local.onlyFreeShip = $('dp-f-freeship').checked;
+    state.local.onlyBiddable = $('dp-f-bid').checked;
+    state.local.hideBoosted = $('dp-f-noboost').checked;
+    state.local.hideDefected = $('dp-f-nodefect').checked;
+    state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
+    state.local.onlySaved = $('dp-f-saved').checked;
+    state.local.brand = $('dp-f-brand').value;
+    state.local.color = $('dp-f-color').value;
+    state.local.size = $('dp-f-size').value;
+    state.local.keyword = $('dp-kw').value;
+    state.local.exclude = $('dp-ex').value;
+    state.local.sort = $('dp-local-sort').value;
+    SDS.ui.render(state);
+  }
+
+  // SPA URL Takibi
+  let lastHref = location.href;
+  function syncFromUrlIfChanged() {
+    if (location.href === lastHref) return;
+    lastHref = location.href;
+    const newText = new URLSearchParams(location.search).get('text') || '';
+    if (newText && newText !== state.api.text) {
+      state.api.text = newText;
+      const qEl = $('dp-q');
+      if (qEl) qEl.value = newText;
+    }
+  }
+  window.addEventListener('popstate', syncFromUrlIfChanged);
+  setInterval(syncFromUrlIfChanged, 1000);
+
+  // Olay Dinleyicileri
+  fab.addEventListener('click', () => {
+    state.open = !state.open;
+    root.classList.toggle('open', state.open);
+    if (state.open && state.items.length === 0) {
+      loadPages(3, true);
+    }
+  });
+
+  $('dp-close-btn').addEventListener('click', () => {
+    setMobileSidebar(false);
+    state.open = false;
+    root.classList.remove('open');
+  });
+
+  $('dp-filter-toggle').addEventListener('click', () => {
+    const isOpen = $('dp-sidebar')?.classList.contains('open');
+    setMobileSidebar(!isOpen);
+  });
+  $('dp-sidebar-close').addEventListener('click', () => setMobileSidebar(false));
+  $('dp-sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
+
+  $('dp-search-btn').addEventListener('click', () => { syncApiInputs(); loadPages(3, true); });
+  $('dp-apply-api').addEventListener('click', () => { setMobileSidebar(false); syncApiInputs(); loadPages(3, true); });
+  $('dp-scan5-btn').addEventListener('click', () => { syncApiInputs(); loadPages(15, true); });
+  $('dp-scan25-btn').addEventListener('click', () => { syncApiInputs(); loadPages(50, true); });
+  $('dp-slice-btn').addEventListener('click', loadSlicedScan);
+  $('dp-more1').addEventListener('click', () => loadPages(3, false));
+  $('dp-more5').addEventListener('click', () => loadPages(10, false));
+  $('dp-more15').addEventListener('click', () => loadPages(25, false));
+  $('dp-stop-btn').addEventListener('click', () => { state.stopRequested = true; });
+  $('dp-csv-btn').addEventListener('click', exportCSV);
+
+  $('dp-view-btn').addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'grid' ? 'table' : 'grid';
+    $('dp-view-btn').textContent = state.viewMode === 'grid' ? '📋 Tablo' : '🗂️ Kart';
+    SDS.ui.render(state);
+  });
+
+  $('dp-watch-btn').addEventListener('click', async () => {
+    const btn = $('dp-watch-btn');
+    if (state.watchTimer) {
+      clearInterval(state.watchTimer);
+      state.watchTimer = null;
+      btn.classList.remove('dp-btn-active');
+      btn.textContent = '🔔 Alarm';
+      $('dp-progress').textContent = 'Canlı ilan alarmı durduruldu.';
+      return;
+    }
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
+
+    syncApiInputs();
+    btn.classList.add('dp-btn-active');
+    btn.textContent = '🔔 Alarm Açık';
+    $('dp-progress').textContent = 'Canlı alarm aktif (60sn aralıkla kontrol ediliyor)...';
+
+    state.watchTimer = setInterval(async () => {
+      if (state.scanning) return;
+      try {
+        const watchApi = { ...state.api, order: 'NEWEST' };
+        const data = await SDS.api.fetchPage(watchApi, 0);
+        const products = Array.isArray(data?.products) ? data.products : [];
+        let newCount = 0;
+        const newlyAdded = [];
+        for (const raw of products) {
+          if (!state.seenIds.has(raw.id)) {
+            state.seenIds.add(raw.id);
+            const enriched = SDS.analyzer.enrichProduct(raw);
+            state.items.unshift(enriched);
+            newlyAdded.push(enriched);
+            newCount++;
+          }
+        }
+        if (newCount > 0) {
+          SDS.analyzer.computeDealScores(state.items);
+          SDS.ui.updateDynamicFacets(state);
+          SDS.ui.render(state, { preserveScroll: true });
+          $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(`${newCount} yeni ilan bulundu!`, {
+              body: newlyAdded[0]?.title || 'Yeni ilanlar listeye eklendi.'
+            });
+          }
+        }
+      } catch (_) {
+        // Ignore transient background poll errors
+      }
+    }, 60000);
+  });
+
+  $('dp-q').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { syncApiInputs(); loadPages(3, true); }
+  });
+
+  [
+    'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
+    'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
+    'dp-f-nosuspicious', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
+    'dp-kw', 'dp-ex', 'dp-local-sort'
+  ].forEach(id => {
+    $(id).addEventListener('input', syncLocalInputs);
+    $(id).addEventListener('change', syncLocalInputs);
+  });
+
+  $('dp-reset-local').addEventListener('click', () => {
+    $('dp-mindisc').value = 0;
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-saved']
+      .forEach(id => { $(id).checked = false; });
+    ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
+    $('dp-kw').value = '';
+    $('dp-ex').value = '';
+    $('dp-local-sort').value = 'API';
+    syncLocalInputs();
+  });
+
+  $('dp-clear-blocked').addEventListener('click', () => {
+    state.blockedSellers.clear();
+    SDS.storage.saveBlockedSellers(state.blockedSellers);
+    SDS.ui.updateDynamicFacets(state);
+    SDS.ui.render(state);
+  });
+
+  $('dp-save-search-btn').addEventListener('click', () => {
+    syncApiInputs();
+    const defaultName = state.api.text.trim() || 'Filtreli Arama';
+    const name = prompt('Kayıtlı arama adı:', defaultName);
+    if (!name || !name.trim()) return;
+    state.savedSearches.push({
+      name: name.trim(),
+      api: { ...state.api },
+      local: { ...state.local }
+    });
+    SDS.storage.saveSavedSearches(state.savedSearches);
+    SDS.ui.updateDynamicFacets(state);
+  });
+
+  $('dp-saved-searches').addEventListener('change', (e) => {
+    const idx = e.target.value;
+    if (idx === '') return;
+    const preset = state.savedSearches[Number(idx)];
+    if (!preset) return;
+    Object.assign(state.api, preset.api);
+    Object.assign(state.local, preset.local);
+    $('dp-q').value = state.api.text || '';
+    $('dp-order').value = state.api.order || 'SUITABLE';
+    $('dp-cat').value = state.api.categoryId || '';
+    $('dp-cond').value = state.api.condition || '';
+    $('dp-minp').value = state.api.minPrice || '';
+    $('dp-maxp').value = state.api.maxPrice || '';
+    $('dp-mindisc').value = state.local.minDiscount || 0;
+    $('dp-f-realdisc').checked = Boolean(state.local.onlyRealDiscount);
+    $('dp-f-disc').checked = Boolean(state.local.onlyDiscounted);
+    $('dp-f-flash').checked = Boolean(state.local.onlyFlash);
+    $('dp-f-coupon').checked = Boolean(state.local.onlyCoupon);
+    $('dp-f-minprice').checked = Boolean(state.local.onlyMinPriceBadge);
+    $('dp-f-freeship').checked = Boolean(state.local.onlyFreeShip);
+    $('dp-f-bid').checked = Boolean(state.local.onlyBiddable);
+    $('dp-f-noboost').checked = Boolean(state.local.hideBoosted);
+    $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
+    $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
+    $('dp-f-saved').checked = Boolean(state.local.onlySaved);
+    $('dp-kw').value = state.local.keyword || '';
+    $('dp-ex').value = state.local.exclude || '';
+    $('dp-local-sort').value = state.local.sort || 'API';
+    setMobileSidebar(false);
+    loadPages(3, true);
+  });
+
+  $('dp-del-search-btn').addEventListener('click', () => {
+    const sel = $('dp-saved-searches');
+    if (sel.value === '') return;
+    state.savedSearches.splice(Number(sel.value), 1);
+    SDS.storage.saveSavedSearches(state.savedSearches);
+    sel.value = '';
+    SDS.ui.updateDynamicFacets(state);
+  });
+
+  $('dp-export-json').addEventListener('click', () => {
+    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
+    downloadBlob(blob, `deal-scanner-backup-${Date.now()}.json`);
+  });
+
+  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
+
+  $('dp-import-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      SDS.storage.importBackup(text);
+      state.savedMap = SDS.storage.loadSavedMap();
+      state.blockedSellers = SDS.storage.loadBlockedSellers();
+      state.savedSearches = SDS.storage.loadSavedSearches();
+      SDS.ui.updateDynamicFacets(state);
+      SDS.ui.render(state);
+      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
+    } catch (err) {
+      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  $('dp-grid').addEventListener('click', (e) => {
+    const blockBtn = e.target.closest('[data-block]');
+    if (blockBtn) {
+      e.stopPropagation();
+      const nick = blockBtn.dataset.block.toLowerCase();
+      state.blockedSellers.add(nick);
+      SDS.storage.saveBlockedSellers(state.blockedSellers);
+      SDS.ui.updateDynamicFacets(state);
+      SDS.ui.render(state, { preserveScroll: true });
+      return;
+    }
+    const saveBtn = e.target.closest('[data-save]');
+    if (saveBtn) {
+      e.stopPropagation();
+      toggleSave(Number(saveBtn.dataset.save));
+      return;
+    }
+    const openEl = e.target.closest('[data-open]');
+    if (openEl) {
+      SDS.ui.openModal(state, Number(openEl.dataset.open));
+    }
+  });
+
+  $('dp-modal-bg').addEventListener('click', (e) => {
+    if (e.target.id === 'dp-modal-bg' || e.target.id === 'dp-m-close') {
+      SDS.ui.closeModal(state);
+      return;
+    }
+    if (e.target.id === 'dp-m-save' && state.modalItem) {
+      toggleSave(state.modalItem.id);
+      return;
+    }
+    const thumb = e.target.closest('[data-mimg]');
+    if (thumb) {
+      state.modalImgIdx = Number(thumb.dataset.mimg);
+      SDS.ui.renderModal(state);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
+      const imgs = (state.modalItem.images?.length ? state.modalItem.images : [state.modalItem._thumb]).filter(Boolean);
+      if (e.key === 'ArrowRight' && imgs.length > 1) {
+        state.modalImgIdx = (state.modalImgIdx + 1) % imgs.length;
+        SDS.ui.renderModal(state);
+        return;
+      }
+      if (e.key === 'ArrowLeft' && imgs.length > 1) {
+        state.modalImgIdx = (state.modalImgIdx - 1 + imgs.length) % imgs.length;
+        SDS.ui.renderModal(state);
+        return;
+      }
+    }
+    if (e.key === 'Escape') {
+      if ($('dp-modal-bg').classList.contains('open')) SDS.ui.closeModal(state);
+      else if ($('dp-sidebar')?.classList.contains('open')) setMobileSidebar(false);
+      else if (state.open) { state.open = false; root.classList.remove('open'); }
+    }
+  });
+
+  SDS.ui.updateDynamicFacets(state);
+})();

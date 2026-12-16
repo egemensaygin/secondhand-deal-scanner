@@ -1,0 +1,46 @@
+name: CI & Build Userscript
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'PRIVACY.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests
+        run: node --test tests/analyzer.test.js
+
+      - name: Build Userscript
+        run: node scripts/build-userscript.js
+
+      - name: Syntax check Userscript
+        run: node --check dist/secondhand-deal-scanner.user.js
+
+      - name: Commit updated Userscript if changed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain dist/secondhand-deal-scanner.user.js)" ]; then
+            git add dist/secondhand-deal-scanner.user.js
+            git commit -m "chore(ci): rebuild dist/secondhand-deal-scanner.user.js [skip ci]"
+            git push
+          fi
