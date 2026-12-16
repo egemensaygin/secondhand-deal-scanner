@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      1.5.2
+// @version      1.5.3
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -13,6 +13,8 @@
 
 (() => {
   'use strict';
+  window.__SDS_USERSCRIPT = true;
+  window.__SDS_VERSION = '1.5.3';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
@@ -187,6 +189,12 @@
   border-radius: 10px; padding: 8px 10px; font-size: 11.5px; color: #475569;
 }
 .dp-btn-active { background: #0ea578; color: #fff; border-color: #0ea578; }
+.dp-update-btn {
+  background: #0284c7; border-color: #0284c7; color: #fff;
+  font-size: 12px; padding: 6px 10px; border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);
+}
+.dp-update-btn:hover { background: #0369a1; border-color: #0369a1; }
 
 .dp-mobile-only { display: none; }
 .dp-topbar-head { display: contents; }
@@ -649,6 +657,21 @@
     return out;
   }
 
+  function isNewerVersion(current, remote) {
+    if (!current || !remote) return false;
+    const parse = (v) => String(v).trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const cur = parse(current);
+    const rem = parse(remote);
+    const len = Math.max(cur.length, rem.length);
+    for (let i = 0; i < len; i++) {
+      const a = cur[i] || 0;
+      const b = rem[i] || 0;
+      if (b > a) return true;
+      if (b < a) return false;
+    }
+    return false;
+  }
+
   SDS.analyzer = {
     esc,
     parseTRPrice,
@@ -658,7 +681,8 @@
     enrichProduct,
     computeDealScores,
     extractFacets,
-    filterAndSortItems
+    filterAndSortItems,
+    isNewerVersion
   };
 })();
 
@@ -978,7 +1002,8 @@
     setHTML(root, `
       <div class="dp-topbar">
         <div class="dp-topbar-head">
-          <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+          <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">PRO</span></div>
+          <button id="dp-update-btn" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut! Güncellemek için tıklayın."></button>
           <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ Filtreler</button>
           <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
         </div>
@@ -1503,6 +1528,60 @@
 
   const { fab, root } = SDS.ui.buildShell(state);
 
+  const CURRENT_VERSION = window.__SDS_VERSION ||
+    (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
+    '1.5.3';
+  const verBadge = $('dp-ver-badge');
+  if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
+
+  let detectedRemoteVersion = '';
+
+  function showUpdateAvailable(remoteVer) {
+    detectedRemoteVersion = remoteVer;
+    const btn = $('dp-update-btn');
+    if (btn) {
+      btn.textContent = `🆕 v${remoteVer} Güncelle`;
+      btn.style.display = 'inline-flex';
+    }
+    if (!fab.textContent.includes('🆕')) {
+      fab.textContent = '🛍️ Fırsat Tarayıcı 🆕';
+    }
+  }
+
+  async function checkForUpdate() {
+    try {
+      // Official browser stores (AMO, Edge, Opera) manage updates automatically
+      if (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.update_url) {
+        return;
+      }
+      const CACHE_KEY = 'sds_update_check_v1';
+      const TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (cached && cached.ts && (Date.now() - cached.ts < TTL_MS) && cached.version) {
+        if (SDS.analyzer.isNewerVersion(CURRENT_VERSION, cached.version)) {
+          showUpdateAvailable(cached.version);
+        }
+        return;
+      }
+
+      const res = await fetch('https://raw.githubusercontent.com/egemensaygin/secondhand-deal-scanner/main/manifest.json', {
+        credentials: 'omit',
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const remoteVer = String(data?.version || '').trim();
+      if (!remoteVer) return;
+
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), version: remoteVer }));
+      if (SDS.analyzer.isNewerVersion(CURRENT_VERSION, remoteVer)) {
+        showUpdateAvailable(remoteVer);
+      }
+    } catch (_) {
+      // Silent fallback if offline or blocked by CSP
+    }
+  }
+
   // Keep UI mounted if site scripts/hydration remove it
   setInterval(() => {
     if (!document.getElementById('dp-fab')) document.documentElement.appendChild(fab);
@@ -1768,10 +1847,36 @@
   fab.addEventListener('click', () => {
     state.open = !state.open;
     root.classList.toggle('open', state.open);
-    if (state.open && state.items.length === 0) {
-      loadPages(3, true);
+    if (state.open) {
+      checkForUpdate();
+      if (state.items.length === 0) {
+        loadPages(3, true);
+      }
     }
   });
+
+  $('dp-update-btn').addEventListener('click', () => {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const greasyUrl = 'https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial';
+    const releaseUrl = 'https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest';
+
+    if (isIOS) {
+      const openPage = confirm(
+        `Yeni sürüm (v${detectedRemoteVersion}) mevcut! (Kurulu: v${CURRENT_VERSION})\n\n` +
+        `iOS Safari'de güncellemek için:\n` +
+        `1) Adres çubuğundaki 🧩 / aA → Userscripts menüsünden ☁️↓ (bulut indirme) ikonuna dokunabilirsiniz,\n` +
+        `2) Veya Tamam'a basarak Greasy Fork sayfasını açabilirsiniz.`
+      );
+      if (openPage) window.open(greasyUrl, '_blank', 'noopener');
+      return;
+    }
+
+    const targetUrl = window.__SDS_USERSCRIPT ? greasyUrl : releaseUrl;
+    window.open(targetUrl, '_blank', 'noopener');
+  });
+
+  setTimeout(checkForUpdate, 2500);
 
   $('dp-close-btn').addEventListener('click', () => {
     setMobileSidebar(false);

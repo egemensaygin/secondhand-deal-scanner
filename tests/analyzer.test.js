@@ -76,3 +76,11 @@ test('computeDealScores scores items below median price', () => {
   assert.ok(items[3]._dealScore >= 50);
   assert.equal(items[0]._belowMedianPct, 0);
 });
+
+test('isNewerVersion compares semantic versions accurately', () => {
+  assert.equal(analyzer.isNewerVersion('1.5.2', '1.5.3'), true);
+  assert.equal(analyzer.isNewerVersion('1.5.9', '1.5.10'), true);
+  assert.equal(analyzer.isNewerVersion('1.5.3', '1.6.0'), true);
+  assert.equal(analyzer.isNewerVersion('1.5.3', '1.5.3'), false);
+  assert.equal(analyzer.isNewerVersion('1.6.0', '1.5.9'), false);
+});

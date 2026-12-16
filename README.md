@@ -20,7 +20,7 @@ Desteklenen ikinci el moda platformlarında masaüstü ve mobil tarayıcı deney
 2. iPhone **Ayarlar → Uygulamalar → Safari → Uzantılar → Userscripts** yolunu izleyip uzantıyı açın ve `dolap.com` (veya Tüm Web Siteleri) için **İzin Ver** seçeneğini seçin.
 3. Safari'de **[Greasy Fork sayfamızı](https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial)** açıp **"Bu scripti kur"** butonuna dokunun.
 4. Açılan kod sayfasında adres çubuğunun solundaki **≡ / aA (veya Yapboz)** menüsünden **Userscripts**'e dokunun ve yeşil **"Tap to install"** çubuğuna tıklayın.
-5. **Güncelleme:** Yeni sürüm çıktığında Safari içinde **Userscripts** penceresini açıp sol üstteki **bulut indirme (☁️↓)** ikonuna dokunarak güncellemeleri kontrol edip yükleyebilirsiniz.
+5. **Güncelleme Bildirimi & Otomatik Güncelleme:** Yeni sürüm çıktığında eklenti üst barında otomatik olarak **`🆕 v1.x Güncelle`** butonu belirir; o zaman Safari içinde **Userscripts** penceresini açıp sol üstteki **bulut indirme (☁️↓)** ikonuna dokunarak tek tıkla güncelleyebilirsiniz. *(Arka planda tam otomatik güncelleme isterseniz App Store'daki ücretsiz **[Stay – Userscript Manager](https://apps.apple.com/app/stay-for-safari/id1591620171)** uzantısını da kullanabilirsiniz.)*
 
 ![iOS Safari 4 Adımda Kurulum ve Güncelleme Rehberi](docs/images/install-ios.svg)
 
@@ -31,7 +31,7 @@ Desteklenen ikinci el moda platformlarında masaüstü ve mobil tarayıcı deney
 ---
 
 ### 2. Tarayıcı Mağazaları & Hazır İndirmeler (Releases)
-- **GitHub Releases (ZIP & Userscript):** [En Güncel Sürüm (v1.5.1)](https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest)
+- **GitHub Releases (ZIP & Userscript):** [En Güncel Sürüm](https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest)
 - **Firefox Add-ons (AMO) & Opera Add-ons:** İnceleme/moderasyon sürecindedir; onaylandığında doğrudan mağaza üzerinden kurulabilecektir.
 
 ### 3. Geliştirici Modu (Manuel ZIP Kurulumu — PC)

@@ -66,7 +66,8 @@
     setHTML(root, `
       <div class="dp-topbar">
         <div class="dp-topbar-head">
-          <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+          <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">PRO</span></div>
+          <button id="dp-update-btn" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut! Güncellemek için tıklayın."></button>
           <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ Filtreler</button>
           <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
         </div>

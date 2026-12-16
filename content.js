@@ -58,6 +58,60 @@
 
   const { fab, root } = SDS.ui.buildShell(state);
 
+  const CURRENT_VERSION = window.__SDS_VERSION ||
+    (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
+    '1.5.3';
+  const verBadge = $('dp-ver-badge');
+  if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
+
+  let detectedRemoteVersion = '';
+
+  function showUpdateAvailable(remoteVer) {
+    detectedRemoteVersion = remoteVer;
+    const btn = $('dp-update-btn');
+    if (btn) {
+      btn.textContent = `🆕 v${remoteVer} Güncelle`;
+      btn.style.display = 'inline-flex';
+    }
+    if (!fab.textContent.includes('🆕')) {
+      fab.textContent = '🛍️ Fırsat Tarayıcı 🆕';
+    }
+  }
+
+  async function checkForUpdate() {
+    try {
+      // Official browser stores (AMO, Edge, Opera) manage updates automatically
+      if (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.update_url) {
+        return;
+      }
+      const CACHE_KEY = 'sds_update_check_v1';
+      const TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (cached && cached.ts && (Date.now() - cached.ts < TTL_MS) && cached.version) {
+        if (SDS.analyzer.isNewerVersion(CURRENT_VERSION, cached.version)) {
+          showUpdateAvailable(cached.version);
+        }
+        return;
+      }
+
+      const res = await fetch('https://raw.githubusercontent.com/egemensaygin/secondhand-deal-scanner/main/manifest.json', {
+        credentials: 'omit',
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const remoteVer = String(data?.version || '').trim();
+      if (!remoteVer) return;
+
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), version: remoteVer }));
+      if (SDS.analyzer.isNewerVersion(CURRENT_VERSION, remoteVer)) {
+        showUpdateAvailable(remoteVer);
+      }
+    } catch (_) {
+      // Silent fallback if offline or blocked by CSP
+    }
+  }
+
   // Keep UI mounted if site scripts/hydration remove it
   setInterval(() => {
     if (!document.getElementById('dp-fab')) document.documentElement.appendChild(fab);
@@ -323,10 +377,36 @@
   fab.addEventListener('click', () => {
     state.open = !state.open;
     root.classList.toggle('open', state.open);
-    if (state.open && state.items.length === 0) {
-      loadPages(3, true);
+    if (state.open) {
+      checkForUpdate();
+      if (state.items.length === 0) {
+        loadPages(3, true);
+      }
     }
   });
+
+  $('dp-update-btn').addEventListener('click', () => {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const greasyUrl = 'https://greasyfork.org/tr/scripts/611070-secondhand-deal-scanner-unofficial';
+    const releaseUrl = 'https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest';
+
+    if (isIOS) {
+      const openPage = confirm(
+        `Yeni sürüm (v${detectedRemoteVersion}) mevcut! (Kurulu: v${CURRENT_VERSION})\n\n` +
+        `iOS Safari'de güncellemek için:\n` +
+        `1) Adres çubuğundaki 🧩 / aA → Userscripts menüsünden ☁️↓ (bulut indirme) ikonuna dokunabilirsiniz,\n` +
+        `2) Veya Tamam'a basarak Greasy Fork sayfasını açabilirsiniz.`
+      );
+      if (openPage) window.open(greasyUrl, '_blank', 'noopener');
+      return;
+    }
+
+    const targetUrl = window.__SDS_USERSCRIPT ? greasyUrl : releaseUrl;
+    window.open(targetUrl, '_blank', 'noopener');
+  });
+
+  setTimeout(checkForUpdate, 2500);
 
   $('dp-close-btn').addEventListener('click', () => {
     setMobileSidebar(false);

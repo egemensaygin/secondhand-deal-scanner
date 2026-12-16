@@ -25,6 +25,8 @@ const header = `// ==UserScript==
 
 (() => {
   'use strict';
+  window.__SDS_USERSCRIPT = true;
+  window.__SDS_VERSION = '${manifest.version}';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';

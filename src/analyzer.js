@@ -180,6 +180,21 @@
     return out;
   }
 
+  function isNewerVersion(current, remote) {
+    if (!current || !remote) return false;
+    const parse = (v) => String(v).trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const cur = parse(current);
+    const rem = parse(remote);
+    const len = Math.max(cur.length, rem.length);
+    for (let i = 0; i < len; i++) {
+      const a = cur[i] || 0;
+      const b = rem[i] || 0;
+      if (b > a) return true;
+      if (b < a) return false;
+    }
+    return false;
+  }
+
   SDS.analyzer = {
     esc,
     parseTRPrice,
@@ -189,6 +204,7 @@
     enrichProduct,
     computeDealScores,
     extractFacets,
-    filterAndSortItems
+    filterAndSortItems,
+    isNewerVersion
   };
 })();
