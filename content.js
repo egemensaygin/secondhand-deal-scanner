@@ -131,7 +131,7 @@
 
         SDS.analyzer.computeDealScores(state.items);
         SDS.ui.updateDynamicFacets(state);
-        SDS.ui.render(state);
+        SDS.ui.render(state, { appendOnly: !reset || i > 0 });
 
         if (i < count - 1 && state.hasMore && !state.stopRequested) {
           await SDS.api.sleep(320);
@@ -143,7 +143,7 @@
         : `Tamamlandı. Toplam ${state.items.length} ürün yüklendi.`;
     } catch (err) {
       $('dp-progress').textContent = err.message === 'RATE_LIMIT'
-        ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+5 Sayfa" ile devam edebilirsin.'
+        ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+200 Ürün" ile devam edebilirsin.'
         : `Hata: ${err.message}`;
     } finally {
       setScanningUI(false, $('dp-progress').textContent);
@@ -169,13 +169,14 @@
     ];
 
     setScanningUI(true, 'Fiyat dilimli tarama başlatılıyor...');
+    let firstSliceBatch = true;
     try {
       for (const [minP, maxP] of slices) {
         if (state.stopRequested) break;
         const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
-        for (let page = 0; page < 3; page++) {
+        for (let page = 0; page < 4; page++) {
           if (state.stopRequested) break;
-          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/3)... (${state.items.length} ürün)`;
+          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/4)... (${state.items.length} ürün)`;
           const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
             $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
           });
@@ -193,7 +194,8 @@
           }
           SDS.analyzer.computeDealScores(state.items);
           SDS.ui.updateDynamicFacets(state);
-          SDS.ui.render(state);
+          SDS.ui.render(state, { appendOnly: !firstSliceBatch });
+          firstSliceBatch = false;
           if (data?.pageInfo?.hasNext === false || !products.length) break;
           await SDS.api.sleep(320);
         }
@@ -207,7 +209,8 @@
   }
 
   function toggleSave(id) {
-    if (state.savedMap.has(id)) {
+    const nowSaved = !state.savedMap.has(id);
+    if (!nowSaved) {
       state.savedMap.delete(id);
     } else {
       const item = state.items.find(x => x.id === id);
@@ -216,7 +219,15 @@
       }
     }
     SDS.storage.saveSavedMap(state.savedMap);
-    SDS.ui.render(state);
+
+    if (state.local.onlySaved) {
+      SDS.ui.render(state, { preserveScroll: true });
+    } else {
+      document.querySelectorAll(`[data-save="${id}"]`).forEach(btn => {
+        btn.classList.toggle('saved', nowSaved);
+        btn.textContent = nowSaved ? '★' : '☆';
+      });
+    }
     if (state.modalItem?.id === id) SDS.ui.renderModal(state);
   }
 
@@ -303,7 +314,7 @@
     state.open = !state.open;
     root.classList.toggle('open', state.open);
     if (state.open && state.items.length === 0) {
-      loadPages(2, true);
+      loadPages(3, true);
     }
   });
 
@@ -320,14 +331,14 @@
   $('dp-sidebar-close').addEventListener('click', () => setMobileSidebar(false));
   $('dp-sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
 
-  $('dp-search-btn').addEventListener('click', () => { syncApiInputs(); loadPages(2, true); });
-  $('dp-apply-api').addEventListener('click', () => { setMobileSidebar(false); syncApiInputs(); loadPages(2, true); });
-  $('dp-scan5-btn').addEventListener('click', () => { syncApiInputs(); loadPages(5, true); });
-  $('dp-scan25-btn').addEventListener('click', () => { syncApiInputs(); loadPages(25, true); });
+  $('dp-search-btn').addEventListener('click', () => { syncApiInputs(); loadPages(3, true); });
+  $('dp-apply-api').addEventListener('click', () => { setMobileSidebar(false); syncApiInputs(); loadPages(3, true); });
+  $('dp-scan5-btn').addEventListener('click', () => { syncApiInputs(); loadPages(15, true); });
+  $('dp-scan25-btn').addEventListener('click', () => { syncApiInputs(); loadPages(50, true); });
   $('dp-slice-btn').addEventListener('click', loadSlicedScan);
-  $('dp-more1').addEventListener('click', () => loadPages(1, false));
-  $('dp-more5').addEventListener('click', () => loadPages(5, false));
-  $('dp-more15').addEventListener('click', () => loadPages(15, false));
+  $('dp-more1').addEventListener('click', () => loadPages(3, false));
+  $('dp-more5').addEventListener('click', () => loadPages(10, false));
+  $('dp-more15').addEventListener('click', () => loadPages(25, false));
   $('dp-stop-btn').addEventListener('click', () => { state.stopRequested = true; });
   $('dp-csv-btn').addEventListener('click', exportCSV);
 
@@ -377,7 +388,7 @@
         if (newCount > 0) {
           SDS.analyzer.computeDealScores(state.items);
           SDS.ui.updateDynamicFacets(state);
-          SDS.ui.render(state);
+          SDS.ui.render(state, { preserveScroll: true });
           $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
           if ('Notification' in window && Notification.permission === 'granted') {
             new Notification(`${newCount} yeni ilan bulundu!`, {
@@ -392,7 +403,7 @@
   });
 
   $('dp-q').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { syncApiInputs(); loadPages(2, true); }
+    if (e.key === 'Enter') { syncApiInputs(); loadPages(3, true); }
   });
 
   [
@@ -466,7 +477,7 @@
     $('dp-ex').value = state.local.exclude || '';
     $('dp-local-sort').value = state.local.sort || 'API';
     setMobileSidebar(false);
-    loadPages(2, true);
+    loadPages(3, true);
   });
 
   $('dp-del-search-btn').addEventListener('click', () => {
@@ -516,7 +527,7 @@
       state.blockedSellers.add(nick);
       SDS.storage.saveBlockedSellers(state.blockedSellers);
       SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
+      SDS.ui.render(state, { preserveScroll: true });
       return;
     }
     const saveBtn = e.target.closest('[data-save]');

@@ -79,9 +79,9 @@
             <option value="NEWEST">En Yeniler</option>
             <option value="MOST_LIKED">En Çok Beğenilen</option>
           </select>
-          <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (120)</button>
+          <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
           <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
-          <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1500)</button>
+          <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1000)</button>
           <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
           <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
           <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
@@ -207,9 +207,9 @@
             <div class="dp-grid" id="dp-grid"></div>
             <div id="dp-sentinel" class="dp-sentinel"></div>
             <div class="dp-footer-bar">
-              <button id="dp-more1" class="dp-btn">+1 Sayfa (60)</button>
-              <button id="dp-more5" class="dp-btn">+5 Sayfa (300)</button>
-              <button id="dp-more15" class="dp-btn">+15 Sayfa (900)</button>
+              <button id="dp-more1" class="dp-btn">+60 Ürün</button>
+              <button id="dp-more5" class="dp-btn">+200 Ürün</button>
+              <button id="dp-more15" class="dp-btn">+500 Ürün</button>
             </div>
           </div>
         </main>
@@ -306,9 +306,10 @@
     `;
   }
 
-  function appendNextChunk(state) {
+  function appendNextChunk(state, customSize = CHUNK_SIZE) {
     if (renderedCount >= currentFiltered.length) return;
-    const slice = currentFiltered.slice(renderedCount, renderedCount + CHUNK_SIZE);
+    const limit = Math.max(1, customSize);
+    const slice = currentFiltered.slice(renderedCount, renderedCount + limit);
     if (state.viewMode === 'table') {
       const tbody = $('dp-tbody');
       if (tbody) appendHTML(tbody, slice.map(p => renderTableRowHTML(p, state.savedMap)).join(''));
@@ -317,6 +318,14 @@
       appendHTML(grid, slice.map(p => renderCardHTML(p, state.savedMap)).join(''));
     }
     renderedCount += slice.length;
+  }
+
+  function isSamePrefix(oldList, newList, count) {
+    if (count <= 0 || newList.length < count || oldList.length < count) return false;
+    for (let i = 0; i < count; i++) {
+      if (oldList[i]?.id !== newList[i]?.id) return false;
+    }
+    return true;
   }
 
   function ensureObserver(state) {
@@ -358,7 +367,8 @@
     }
   }
 
-  function render(state) {
+  function render(state, opts = {}) {
+    const { preserveScroll = false, appendOnly = false } = opts;
     const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
     const promoCount = state.items.filter(p => p._hasPromo).length;
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
@@ -373,6 +383,28 @@
     `);
 
     const grid = $('dp-grid');
+    const wrap = $('dp-grid-wrap');
+    const prevScrollTop = wrap ? wrap.scrollTop : 0;
+    const prevRendered = renderedCount;
+    const prevFiltered = currentFiltered;
+    const expectedClass = state.viewMode === 'table' ? 'dp-table-wrap' : 'dp-grid';
+
+    // Seamless in-place append when existing rendered items remain in exact order
+    if (
+      appendOnly &&
+      prevRendered > 0 &&
+      grid.className === expectedClass &&
+      isSamePrefix(prevFiltered, filtered, prevRendered)
+    ) {
+      const wasAllRendered = prevRendered >= prevFiltered.length;
+      currentFiltered = filtered;
+      if (wasAllRendered && renderedCount < currentFiltered.length) {
+        appendNextChunk(state, CHUNK_SIZE);
+      }
+      ensureObserver(state);
+      return;
+    }
+
     currentFiltered = filtered;
     renderedCount = 0;
     grid.replaceChildren();
@@ -380,7 +412,7 @@
     if (!filtered.length) {
       grid.className = 'dp-grid';
       setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
-        ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat Tara" butonuna tıkla.'}
+        ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat" butonuna tıkla.'}
       </div>`);
       return;
     }
@@ -401,7 +433,15 @@
       grid.className = 'dp-grid';
     }
 
-    appendNextChunk(state);
+    if (preserveScroll || appendOnly) {
+      const delta = Math.max(0, filtered.length - prevFiltered.length);
+      const targetCount = Math.max(CHUNK_SIZE, prevRendered + (appendOnly ? Math.min(delta, CHUNK_SIZE) : 0));
+      appendNextChunk(state, targetCount);
+      if (wrap) wrap.scrollTop = prevScrollTop;
+    } else {
+      appendNextChunk(state, CHUNK_SIZE);
+      if (wrap) wrap.scrollTop = 0;
+    }
     ensureObserver(state);
   }
 

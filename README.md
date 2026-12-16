@@ -31,11 +31,11 @@ Desteklenen ikinci el moda platformlarında masaüstü ve mobil tarayıcı deney
 ---
 
 ### 2. Tarayıcı Mağazaları & Hazır İndirmeler (Releases)
-- **GitHub Releases (ZIP & Userscript):** [v1.5.0 Sürümü](https://github.com/egemensaygin/secondhand-deal-scanner/releases/tag/v1.5.0)
+- **GitHub Releases (ZIP & Userscript):** [En Güncel Sürüm (v1.5.1)](https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest)
 - **Firefox Add-ons (AMO) & Opera Add-ons:** İnceleme/moderasyon sürecindedir; onaylandığında doğrudan mağaza üzerinden kurulabilecektir.
 
 ### 3. Geliştirici Modu (Manuel ZIP Kurulumu — PC)
-1. [Releases](https://github.com/egemensaygin/secondhand-deal-scanner/releases/tag/v1.5.0) sayfasından `secondhand-deal-scanner-v1.5.0.zip` dosyasını indirip bir klasöre çıkartın (veya `git clone https://github.com/egemensaygin/secondhand-deal-scanner.git`).
+1. [Releases](https://github.com/egemensaygin/secondhand-deal-scanner/releases/latest) sayfasından güncel `.zip` paketini indirip bir klasöre çıkartın (veya `git clone https://github.com/egemensaygin/secondhand-deal-scanner.git`).
 2. Tarayıcınızda `chrome://extensions/` (Edge için `edge://extensions/`, Opera için `opera://extensions/`) adresine gidin.
 3. Sağ üst köşeden **Geliştirici modu (Developer mode)** anahtarını açın.
 4. **Paketlenmemiş öğe yükle (Load unpacked)** butonuna tıklayın ve proje klasörünü seçin.

@@ -130,8 +130,9 @@
 
 .dp-footer-bar {
   padding: 16px 0 32px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  overflow-anchor: none;
 }
-.dp-sentinel { height: 24px; }
+.dp-sentinel { height: 24px; overflow-anchor: none; }
 
 .dp-modal-bg {
   position: fixed; inset: 0; background: rgba(15,23,42,.68); z-index: 2147483647;
