@@ -64,6 +64,11 @@
     if (!document.getElementById('dp-root')) document.documentElement.appendChild(root);
   }, 800);
 
+  function setMobileSidebar(open) {
+    $('dp-sidebar')?.classList.toggle('open', open);
+    $('dp-sidebar-backdrop')?.classList.toggle('open', open);
+  }
+
   function setScanningUI(active, msg = '') {
     state.scanning = active;
     $('dp-stop-btn').style.display = active ? 'inline-block' : 'none';
@@ -125,37 +130,7 @@
         state.hasMore = pageInfo.hasNext !== false && products.length > 0;
 
         SDS.analyzer.computeDealScores(state.items);
-        $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
+        SDS.ui.updateDynamicFacets(state);
         SDS.ui.render(state);
 
         if (i < count - 1 && state.hasMore && !state.stopRequested) {
@@ -170,6 +145,62 @@
       $('dp-progress').textContent = err.message === 'RATE_LIMIT'
         ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+5 Sayfa" ile devam edebilirsin.'
         : `Hata: ${err.message}`;
+    } finally {
+      setScanningUI(false, $('dp-progress').textContent);
+    }
+  }
+
+  async function loadSlicedScan() {
+    if (state.scanning) return;
+    syncApiInputs();
+    state.items = [];
+    state.seenIds.clear();
+    state.nextPage = 0;
+    state.hasMore = false;
+    $('dp-grid-wrap').scrollTop = 0;
+    state.stopRequested = false;
+
+    const slices = [
+      ['0', '250'],
+      ['250', '500'],
+      ['500', '1000'],
+      ['1000', '2500'],
+      ['2500', '']
+    ];
+
+    setScanningUI(true, 'Fiyat dilimli tarama başlatılıyor...');
+    try {
+      for (const [minP, maxP] of slices) {
+        if (state.stopRequested) break;
+        const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
+        for (let page = 0; page < 3; page++) {
+          if (state.stopRequested) break;
+          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/3)... (${state.items.length} ürün)`;
+          const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
+            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+          });
+          const products = Array.isArray(data?.products) ? data.products : [];
+          for (const raw of products) {
+            if (!state.seenIds.has(raw.id)) {
+              state.seenIds.add(raw.id);
+              const enriched = SDS.analyzer.enrichProduct(raw);
+              const saved = state.savedMap.get(raw.id);
+              if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
+                enriched._priceDroppedFrom = saved._finalPrice;
+              }
+              state.items.push(enriched);
+            }
+          }
+          SDS.analyzer.computeDealScores(state.items);
+          SDS.ui.updateDynamicFacets(state);
+          SDS.ui.render(state);
+          if (data?.pageInfo?.hasNext === false || !products.length) break;
+          await SDS.api.sleep(320);
+        }
+      }
+      $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
+    } catch (err) {
+      $('dp-progress').textContent = `Hata: ${err.message}`;
     } finally {
       setScanningUI(false, $('dp-progress').textContent);
     }
@@ -252,7 +283,7 @@
     SDS.ui.render(state);
   }
 
-  // SPA URL Takibi: Sayfa yenilenmeden arama yapıldığında arama kutusunu senkronize tut
+  // SPA URL Takibi
   let lastHref = location.href;
   function syncFromUrlIfChanged() {
     if (location.href === lastHref) return;
@@ -277,14 +308,23 @@
   });
 
   $('dp-close-btn').addEventListener('click', () => {
+    setMobileSidebar(false);
     state.open = false;
     root.classList.remove('open');
   });
 
+  $('dp-filter-toggle').addEventListener('click', () => {
+    const isOpen = $('dp-sidebar')?.classList.contains('open');
+    setMobileSidebar(!isOpen);
+  });
+  $('dp-sidebar-close').addEventListener('click', () => setMobileSidebar(false));
+  $('dp-sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
+
   $('dp-search-btn').addEventListener('click', () => { syncApiInputs(); loadPages(2, true); });
-  $('dp-apply-api').addEventListener('click', () => { syncApiInputs(); loadPages(2, true); });
+  $('dp-apply-api').addEventListener('click', () => { setMobileSidebar(false); syncApiInputs(); loadPages(2, true); });
   $('dp-scan5-btn').addEventListener('click', () => { syncApiInputs(); loadPages(5, true); });
   $('dp-scan25-btn').addEventListener('click', () => { syncApiInputs(); loadPages(25, true); });
+  $('dp-slice-btn').addEventListener('click', loadSlicedScan);
   $('dp-more1').addEventListener('click', () => loadPages(1, false));
   $('dp-more5').addEventListener('click', () => loadPages(5, false));
   $('dp-more15').addEventListener('click', () => loadPages(15, false));
@@ -336,37 +376,7 @@
         }
         if (newCount > 0) {
           SDS.analyzer.computeDealScores(state.items);
-          $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
+          SDS.ui.updateDynamicFacets(state);
           SDS.ui.render(state);
           $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
           if ('Notification' in window && Notification.permission === 'granted') {
@@ -409,37 +419,7 @@
   $('dp-clear-blocked').addEventListener('click', () => {
     state.blockedSellers.clear();
     SDS.storage.saveBlockedSellers(state.blockedSellers);
-    $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
+    SDS.ui.updateDynamicFacets(state);
     SDS.ui.render(state);
   });
 
@@ -454,37 +434,7 @@
       local: { ...state.local }
     });
     SDS.storage.saveSavedSearches(state.savedSearches);
-    $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
+    SDS.ui.updateDynamicFacets(state);
   });
 
   $('dp-saved-searches').addEventListener('change', (e) => {
@@ -515,6 +465,7 @@
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
     $('dp-local-sort').value = state.local.sort || 'API';
+    setMobileSidebar(false);
     loadPages(2, true);
   });
 
@@ -524,37 +475,7 @@
     state.savedSearches.splice(Number(sel.value), 1);
     SDS.storage.saveSavedSearches(state.savedSearches);
     sel.value = '';
-    $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
+    SDS.ui.updateDynamicFacets(state);
   });
 
   $('dp-export-json').addEventListener('click', () => {
@@ -587,8 +508,6 @@
     }
   });
 
-  SDS.ui.updateDynamicFacets(state);
-
   $('dp-grid').addEventListener('click', (e) => {
     const blockBtn = e.target.closest('[data-block]');
     if (blockBtn) {
@@ -596,37 +515,7 @@
       const nick = blockBtn.dataset.block.toLowerCase();
       state.blockedSellers.add(nick);
       SDS.storage.saveBlockedSellers(state.blockedSellers);
-      $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
       SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
       SDS.ui.render(state);
       return;
     }
@@ -658,94 +547,6 @@
     }
   });
 
-  async function loadSlicedScan() {
-    if (state.scanning) return;
-    syncApiInputs();
-    state.items = [];
-    state.seenIds.clear();
-    state.nextPage = 0;
-    state.hasMore = false;
-    $('dp-grid-wrap').scrollTop = 0;
-    state.stopRequested = false;
-
-    const slices = [
-      ['0', '250'],
-      ['250', '500'],
-      ['500', '1000'],
-      ['1000', '2500'],
-      ['2500', '']
-    ];
-
-    setScanningUI(true, 'Fiyat dilimli tarama başlatılıyor...');
-    try {
-      for (const [minP, maxP] of slices) {
-        if (state.stopRequested) break;
-        const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
-        for (let page = 0; page < 3; page++) {
-          if (state.stopRequested) break;
-          $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/3)... (${state.items.length} ürün)`;
-          const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
-            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
-          });
-          const products = Array.isArray(data?.products) ? data.products : [];
-          for (const raw of products) {
-            if (!state.seenIds.has(raw.id)) {
-              state.seenIds.add(raw.id);
-              const enriched = SDS.analyzer.enrichProduct(raw);
-              const saved = state.savedMap.get(raw.id);
-              if (saved && saved._finalPrice && enriched._finalPrice < saved._finalPrice) {
-                enriched._priceDroppedFrom = saved._finalPrice;
-              }
-              state.items.push(enriched);
-            }
-          }
-          SDS.analyzer.computeDealScores(state.items);
-          $('dp-export-json').addEventListener('click', () => {
-    const blob = new Blob([SDS.storage.exportBackup()], { type: 'application/json;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `deal-scanner-backup-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $('dp-import-json').addEventListener('click', () => $('dp-import-file').click());
-
-  $('dp-import-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      SDS.storage.importBackup(text);
-      state.savedMap = SDS.storage.loadSavedMap();
-      state.blockedSellers = SDS.storage.loadBlockedSellers();
-      state.savedSearches = SDS.storage.loadSavedSearches();
-      SDS.ui.updateDynamicFacets(state);
-      SDS.ui.render(state);
-      $('dp-progress').textContent = 'Yedek başarıyla geri yüklendi.';
-    } catch (err) {
-      $('dp-progress').textContent = `Yedek yükleme hatası: ${err.message}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
-
-  SDS.ui.updateDynamicFacets(state);
-          SDS.ui.render(state);
-          if (data?.pageInfo?.hasNext === false || !products.length) break;
-          await SDS.api.sleep(320);
-        }
-      }
-      $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
-    } catch (err) {
-      $('dp-progress').textContent = `Hata: ${err.message}`;
-    } finally {
-      setScanningUI(false, $('dp-progress').textContent);
-    }
-  }
-
-  $('dp-slice-btn').addEventListener('click', loadSlicedScan);
-
   document.addEventListener('keydown', (e) => {
     if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
       const imgs = (state.modalItem.images?.length ? state.modalItem.images : [state.modalItem._thumb]).filter(Boolean);
@@ -762,7 +563,10 @@
     }
     if (e.key === 'Escape') {
       if ($('dp-modal-bg').classList.contains('open')) SDS.ui.closeModal(state);
+      else if ($('dp-sidebar')?.classList.contains('open')) setMobileSidebar(false);
       else if (state.open) { state.open = false; root.classList.remove('open'); }
     }
   });
+
+  SDS.ui.updateDynamicFacets(state);
 })();

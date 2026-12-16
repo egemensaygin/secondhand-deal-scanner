@@ -58,35 +58,45 @@
 
     const fab = document.createElement('button');
     fab.id = 'dp-fab';
-    fab.innerHTML = '🛍️ Fırsat Tarayıcı';
+    fab.textContent = '🛍️ Fırsat Tarayıcı';
     document.documentElement.appendChild(fab);
 
     const root = document.createElement('div');
     root.id = 'dp-root';
     setHTML(root, `
       <div class="dp-topbar">
-        <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+        <div class="dp-topbar-head">
+          <div class="dp-brand">Deal Scanner <span>PRO</span></div>
+          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ Filtreler</button>
+          <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
+        </div>
         <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
-        <select id="dp-order" class="dp-select">
-          <option value="SUITABLE">Önerilen</option>
-          <option value="PRICE_ASC">Fiyat: Artan</option>
-          <option value="PRICE_DESC">Fiyat: Azalan</option>
-          <option value="NEWEST">En Yeniler</option>
-          <option value="MOST_LIKED">En Çok Beğenilen</option>
-        </select>
-        <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (120 ürün)</button>
-        <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat Tara (300)</button>
-        <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin Tara (1500)</button>
-        <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli Tara</button>
-        <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
-        <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
-        <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
-        <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
-        <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
+        <div class="dp-topbar-actions">
+          <select id="dp-order" class="dp-select">
+            <option value="SUITABLE">Önerilen</option>
+            <option value="PRICE_ASC">Fiyat: Artan</option>
+            <option value="PRICE_DESC">Fiyat: Azalan</option>
+            <option value="NEWEST">En Yeniler</option>
+            <option value="MOST_LIKED">En Çok Beğenilen</option>
+          </select>
+          <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (120)</button>
+          <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
+          <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1500)</button>
+          <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
+          <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
+          <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
+          <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
+          <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+        </div>
       </div>
 
       <div class="dp-body">
-        <aside class="dp-sidebar">
+        <div class="dp-sidebar-backdrop" id="dp-sidebar-backdrop"></div>
+        <aside class="dp-sidebar" id="dp-sidebar">
+          <div class="dp-mobile-only" style="justify-content:space-between;width:100%;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+            <b style="font-size:14px;">Filtreler & Sıralama</b>
+            <button id="dp-sidebar-close" class="dp-btn dp-btn-primary" style="padding:5px 12px;font-size:12px;">✓ Uygula</button>
+          </div>
           <div>
             <div class="dp-sec-title">Sunucu Filtreleri (API)</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
