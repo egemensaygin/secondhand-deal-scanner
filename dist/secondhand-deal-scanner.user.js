@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      1.8.0
+// @version      1.9.0
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -14,204 +14,291 @@
 (() => {
   'use strict';
   window.__SDS_USERSCRIPT = true;
-  window.__SDS_VERSION = '1.8.0';
+  window.__SDS_VERSION = '1.9.0';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
   styleEl.textContent = `#dp-fab {
   position: fixed; right: 20px; bottom: 20px; z-index: 2147483640;
-  background: #0ea578; color: #fff; border: none; border-radius: 999px;
-  padding: 12px 20px; font: 700 14px/1 system-ui, -apple-system, sans-serif;
-  box-shadow: 0 8px 24px rgba(14,165,120,.38); cursor: pointer;
-  display: flex; align-items: center; gap: 8px; transition: transform .15s, background .15s;
+  background: #111827; color: #ffffff; border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
+  padding: 11px 18px; font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 28px rgba(0,0,0,.22); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; transition: transform .15s ease, background .15s ease;
 }
-#dp-fab:hover { background: #0a8560; transform: translateY(-2px); }
+#dp-fab:hover { background: #000000; transform: translateY(-1px); }
+#dp-fab svg { width: 15px; height: 15px; flex-shrink: 0; }
+.dp-fab-dot {
+  width: 7px; height: 7px; border-radius: 999px; background: #ef4444; display: inline-block; margin-left: 2px;
+}
 
 #dp-root {
-  position: fixed; inset: 0; z-index: 2147483645; background: #f4f6f8; color: #182026;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  position: fixed; inset: 0; z-index: 2147483645; background: #fafafa; color: #111827;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   display: none; flex-direction: column; overflow: hidden;
   overscroll-behavior: contain;
+  -webkit-font-smoothing: antialiased;
 }
 #dp-root.open { display: flex; }
 #dp-root * { box-sizing: border-box; }
 
+.dp-ico {
+  width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.65;
+  fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: -2px;
+}
+.dp-ico-sm { width: 12.5px; height: 12.5px; stroke-width: 1.6; vertical-align: -1.5px; }
+.dp-ico-fill { fill: currentColor; }
+
 .dp-topbar {
-  background: #fff; border-bottom: 1px solid #e2e8f0; padding: 10px 16px;
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #ffffff; border-bottom: 1px solid #e5e7eb; padding: 10px 18px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.dp-brand { font-weight: 800; font-size: 18px; color: #0ea578; letter-spacing: -0.03em; margin-right: 6px; }
-.dp-brand span { font-size: 11px; background: #e6f8f1; color: #0a8560; padding: 2px 7px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+.dp-brand {
+  font-weight: 700; font-size: 16px; color: #111827; letter-spacing: -0.03em;
+  margin-right: 6px; display: inline-flex; align-items: center; gap: 6px;
+}
+.dp-brand span {
+  font-size: 10.5px; font-weight: 500; background: #f3f4f6; color: #6b7280;
+  border: 1px solid #e5e7eb; padding: 2px 7px; border-radius: 999px; letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .dp-input, .dp-select {
-  border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 11px; font-size: 13px;
-  background: #fff; color: #182026; outline: none;
+  border: 1px solid #e5e7eb; border-radius: 8px; padding: 7px 11px; font-size: 13px;
+  background: #ffffff; color: #111827; outline: none; transition: border-color .15s;
 }
-.dp-input:focus, .dp-select:focus { border-color: #0ea578; box-shadow: 0 0 0 2px rgba(14,165,120,.15); }
+.dp-input::placeholder { color: #9ca3af; }
+.dp-input:focus, .dp-select:focus { border-color: #111827; }
 .dp-search { flex: 1; min-width: 220px; }
+
 .dp-btn {
-  border: 1px solid #cbd5e1; background: #fff; color: #182026; border-radius: 10px;
-  padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
-  transition: background .15s, border-color .15s; white-space: nowrap;
+  border: 1px solid #e5e7eb; background: #ffffff; color: #111827; border-radius: 8px;
+  padding: 7px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background .14s, border-color .14s, color .14s; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.dp-btn:hover { background: #f1f5f9; }
-.dp-btn:disabled { opacity: .5; cursor: not-allowed; }
-.dp-btn-primary { background: #0ea578; border-color: #0ea578; color: #fff; }
-.dp-btn-primary:hover { background: #0a8560; }
-.dp-btn-warn { background: #f59e0b; border-color: #f59e0b; color: #fff; }
-.dp-btn-warn:hover { background: #d97706; }
-.dp-btn-danger { background: #ef4444; border-color: #ef4444; color: #fff; }
-.dp-btn-danger:hover { background: #dc2626; }
+.dp-btn:hover { background: #f3f4f6; border-color: #d1d5db; }
+.dp-btn:disabled { opacity: .42; cursor: not-allowed; }
+.dp-btn-primary { background: #111827; border-color: #111827; color: #ffffff; }
+.dp-btn-primary:hover { background: #000000; border-color: #000000; }
+.dp-btn-warn { background: #ffffff; border-color: #d1d5db; color: #111827; }
+.dp-btn-warn:hover { background: #f3f4f6; border-color: #9ca3af; }
+.dp-btn-danger { background: #ffffff; border-color: #fca5a5; color: #b91c1c; }
+.dp-btn-danger:hover { background: #fef2f2; border-color: #ef4444; }
+.dp-btn-active, .dp-favs-active {
+  background: #111827 !important; border-color: #111827 !important; color: #ffffff !important;
+}
+.dp-favs-btn { border-color: #e5e7eb; background: #ffffff; color: #111827; }
+.dp-update-btn {
+  background: #111827; border-color: #111827; color: #ffffff;
+  font-size: 11.5px; padding: 5px 10px; border-radius: 999px;
+}
+.dp-update-btn:hover { background: #000000; }
 
 .dp-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .dp-sidebar {
-  width: 280px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0;
-  padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  width: 268px; flex-shrink: 0; background: #ffffff; border-right: 1px solid #e5e7eb;
+  padding: 16px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
 }
-.dp-sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: 6px; }
+.dp-sec-title {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .07em; color: #6b7280; margin-bottom: 7px;
+}
 .dp-row { display: flex; gap: 6px; }
 .dp-row > * { flex: 1; min-width: 0; }
-.dp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; cursor: pointer; user-select: none; }
-.dp-check input { accent-color: #0ea578; width: 15px; height: 15px; cursor: pointer; }
-
-.dp-main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-.dp-statusbar {
-  background: #fff; border-bottom: 1px solid #e2e8f0; padding: 8px 16px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  font-size: 12.5px; color: #475569;
+.dp-check {
+  display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #374151;
+  padding: 3.5px 0; cursor: pointer; user-select: none;
 }
-.dp-stats { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.dp-pill { background: #f1f5f9; padding: 3px 9px; border-radius: 999px; font-weight: 600; color: #1e293b; }
-.dp-pill-green { background: #dcfce7; color: #166534; }
-.dp-pill-red { background: #fee2e2; color: #991b1b; }
+.dp-check:hover { color: #111827; }
+.dp-check input { accent-color: #111827; width: 14px; height: 14px; cursor: pointer; margin: 0; }
 
-.dp-grid-wrap { flex: 1; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
+.dp-main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; position: relative; }
+.dp-statusbar {
+  background: #ffffff; border-bottom: 1px solid #e5e7eb; padding: 7px 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  font-size: 12px; color: #6b7280; font-variant-numeric: tabular-nums;
+}
+.dp-stats { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dp-stat-item { color: #6b7280; white-space: nowrap; }
+.dp-stat-item b { color: #111827; font-weight: 600; }
+.dp-stat-sep { color: #d1d5db; user-select: none; }
+.dp-pill {
+  background: #f3f4f6; border: 1px solid #e5e7eb; padding: 2px 8px;
+  border-radius: 6px; font-size: 11.5px; font-weight: 500; color: #374151;
+}
+.dp-pill-dark { background: #111827; border-color: #111827; color: #ffffff; }
+
+.dp-grid-wrap { flex: 1; overflow-y: auto; padding: 18px; overscroll-behavior: contain; }
 .dp-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
+/* Editorial Product Card */
 .dp-card {
-  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;
-  display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s;
+  background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden;
+  display: flex; flex-direction: column; transition: border-color .16s ease, box-shadow .16s ease;
   position: relative;
 }
-.dp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,.08); border-color: #0ea578; }
-.dp-thumb { position: relative; aspect-ratio: 4/5; background: #f1f5f9; cursor: pointer; overflow: hidden; }
-.dp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dp-badges-tl { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
-.dp-badge {
-  font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
-  width: fit-content; box-shadow: 0 2px 6px rgba(0,0,0,.15);
-}
-.dp-b-disc { background: #dc2626; color: #fff; }
-.dp-b-flash { background: #f59e0b; color: #fff; }
-.dp-b-coupon { background: #7c3aed; color: #fff; }
-.dp-b-min { background: #0ea578; color: #fff; }
-.dp-b-boost { background: rgba(15,23,42,.72); color: #e2e8f0; }
-.dp-b-defect { background: #991b1b; color: #fecaca; }
-.dp-b-deal { background: #0284c7; color: #fff; }
-.dp-b-suspicious { background: #ea580c; color: #fff; }
-.dp-b-pricedrop { background: #16a34a; color: #fff; }
-.dp-b-orig { background: #0f766e; color: #fff; }
-.dp-b-video { background: #4f46e5; color: #fff; }
-.dp-b-vac { background: #64748b; color: #fff; }
+.dp-card:hover { border-color: #9ca3af; box-shadow: 0 8px 20px rgba(0,0,0,.05); }
+.dp-thumb { position: relative; aspect-ratio: 4/5; background: #f3f4f6; cursor: pointer; overflow: hidden; }
+.dp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+.dp-card:hover .dp-thumb img { transform: scale(1.015); }
 
-.dp-block-btn {
-  background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 11px;
-  padding: 0 4px; border-radius: 4px;
+.dp-badges-tl {
+  position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column;
+  gap: 4px; pointer-events: none; max-width: calc(100% - 48px);
 }
-.dp-block-btn:hover { color: #ef4444; background: #fee2e2; }
+.dp-badge {
+  font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; padding: 3px 7px; border-radius: 5px;
+  width: fit-content; font-variant-numeric: tabular-nums; line-height: 1.2;
+}
+.dp-b-sale { background: #b91c1c; color: #ffffff; }
+.dp-b-dark {
+  background: rgba(17, 24, 39, 0.78); color: #ffffff;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.dp-b-subtle {
+  background: rgba(255, 255, 255, 0.9); color: #374151;
+  border: 1px solid rgba(0,0,0,.08); backdrop-filter: blur(4px);
+}
+.dp-b-warn { background: rgba(124, 45, 18, 0.88); color: #ffedd5; }
 
 .dp-save-btn {
   position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 999px;
-  border: 1px solid #e2e8f0; background: rgba(255,255,255,.92); cursor: pointer;
-  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  border: 1px solid rgba(0,0,0,.08); background: rgba(255,255,255,.92); color: #374151; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s;
 }
-.dp-save-btn.saved { color: #f59e0b; border-color: #f59e0b; background: #fffbeb; }
+.dp-save-btn:hover { background: #ffffff; color: #111827; }
+.dp-save-btn.saved { background: #111827; border-color: #111827; color: #ffffff; }
 
-.dp-card-body { padding: 10px 11px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.dp-card-brand { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-card-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.dp-card-brand {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .dp-card-title {
-  font-size: 13px; font-weight: 600; color: #0f172a; line-height: 1.3; cursor: pointer;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 34px;
+  font-size: 13px; font-weight: 500; color: #111827; line-height: 1.35; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 35px;
 }
-.dp-card-price { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
-.dp-price-now { font-size: 15px; font-weight: 800; color: #dc2626; }
-.dp-price-old { font-size: 12px; color: #94a3b8; text-decoration: line-through; }
-.dp-promo-lbl { font-size: 10.5px; color: #b91c1c; background: #fee2e2; padding: 1px 6px; border-radius: 5px; font-weight: 600; }
+.dp-card-price {
+  display: flex; align-items: baseline; gap: 6px; margin-top: 2px;
+  flex-wrap: wrap; font-variant-numeric: tabular-nums;
+}
+.dp-price-now { font-size: 14.5px; font-weight: 700; color: #111827; letter-spacing: -0.015em; }
+.dp-price-now.is-discounted { color: #b91c1c; }
+.dp-price-old { font-size: 12px; color: #9ca3af; text-decoration: line-through; }
+.dp-promo-lbl {
+  font-size: 10px; color: #4b5563; background: #f3f4f6;
+  padding: 1px 6px; border-radius: 4px; font-weight: 500;
+}
 
-.dp-meta-row { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 2px; }
-.dp-metrics {
-  display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; color: #475569;
-  background: #f8fafc; padding: 5px 7px; border-radius: 8px; margin-top: auto;
+.dp-meta-row {
+  font-size: 11px; color: #6b7280; margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.dp-metrics {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  font-size: 11px; color: #6b7280; padding-top: 5px; margin-top: auto;
+  font-variant-numeric: tabular-nums;
+}
+.dp-metrics span { display: inline-flex; align-items: center; gap: 3.5px; }
+
 .dp-seller-row {
   display: flex; justify-content: space-between; align-items: center; font-size: 11px;
-  color: #64748b; padding-top: 6px; border-top: 1px solid #f1f5f9; margin-top: 4px;
+  color: #6b7280; padding-top: 7px; border-top: 1px solid #f3f4f6; margin-top: 4px; gap: 6px;
 }
-.dp-card-link { color: #0ea578; font-weight: 700; text-decoration: none; }
+.dp-seller-info {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.dp-tag-mini {
+  font-size: 9.5px; font-weight: 600; color: #374151; background: #f3f4f6;
+  border: 1px solid #e5e7eb; padding: 0 4px; border-radius: 3px;
+}
+.dp-active-lbl { font-size: 10.5px; color: #9ca3af; }
+.dp-active-lbl.inactive { color: #92400e; }
+.dp-block-btn {
+  background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 12px;
+  line-height: 1; padding: 1px 4px; border-radius: 4px; flex-shrink: 0;
+}
+.dp-block-btn:hover { color: #b91c1c; background: #fef2f2; }
+.dp-card-link {
+  color: #111827; font-weight: 600; text-decoration: none; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 2px;
+}
 .dp-card-link:hover { text-decoration: underline; }
 
 .dp-footer-bar {
-  padding: 16px 0 32px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  padding: 18px 0 34px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
   overflow-anchor: none;
 }
 .dp-sentinel { height: 24px; overflow-anchor: none; }
 
+/* Modal */
 .dp-modal-bg {
-  position: fixed; inset: 0; background: rgba(15,23,42,.74); z-index: 2147483646;
+  position: fixed; inset: 0; background: rgba(17,24,39,.65); z-index: 2147483646;
   display: none; align-items: center; justify-content: center; padding: 20px;
+  backdrop-filter: blur(2px);
 }
 .dp-modal-bg.open { display: flex; }
 .dp-modal {
-  background: #fff; border-radius: 18px; max-width: 1060px; width: 100%; max-height: 92vh;
-  overflow: hidden; display: grid; grid-template-columns: 1.25fr 1fr; box-shadow: 0 24px 60px rgba(0,0,0,.38);
+  background: #ffffff; border-radius: 14px; max-width: 1060px; width: 100%; max-height: 92vh;
+  overflow: hidden; display: grid; grid-template-columns: 1.25fr 1fr;
+  box-shadow: 0 24px 64px rgba(0,0,0,.32); border: 1px solid #e5e7eb;
 }
-.dp-modal-left { background: #0f172a; display: flex; flex-direction: column; position: relative; min-height: 500px; min-width: 0; }
+.dp-modal-left { background: #111827; display: flex; flex-direction: column; position: relative; min-height: 500px; min-width: 0; }
 .dp-modal-main-img {
   position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
   overflow: hidden; min-height: 430px; max-height: 76vh; user-select: none;
 }
 .dp-modal-main-img img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; display: block; }
-.dp-modal-thumbs { display: flex; gap: 6px; padding: 8px; overflow-x: auto; background: #1e293b; flex-shrink: 0; }
-.dp-modal-thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; cursor: pointer; opacity: .6; border: 2px solid transparent; flex-shrink: 0; }
-.dp-modal-thumbs img.active { opacity: 1; border-color: #0ea578; }
-.dp-modal-right { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dp-modal-thumbs { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: #1f2937; flex-shrink: 0; }
+.dp-modal-thumbs img {
+  width: 54px; height: 54px; object-fit: cover; border-radius: 5px;
+  cursor: pointer; opacity: .55; border: 1.5px solid transparent; flex-shrink: 0;
+}
+.dp-modal-thumbs img.active { opacity: 1; border-color: #ffffff; }
+.dp-modal-right { padding: 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dp-modal-desc {
-  white-space: pre-wrap; font-size: 13px; line-height: 1.5; background: #f8fafc;
-  border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; max-height: 210px; overflow-y: auto;
+  white-space: pre-wrap; font-size: 13px; line-height: 1.55; color: #374151; background: #fafafa;
+  border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 13px; max-height: 210px; overflow-y: auto;
 }
 
 /* Modal & Lightbox Image Controls */
 .dp-img-nav {
   position: absolute; top: 50%; transform: translateY(-50%);
-  width: 38px; height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
-  background: rgba(15,23,42,.65); color: #fff; font-size: 24px; line-height: 1;
+  width: 36px; height: 36px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(17,24,39,.65); color: #ffffff; font-size: 22px; line-height: 1;
   display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5;
   backdrop-filter: blur(4px);
 }
-.dp-img-nav:hover { background: rgba(14,165,120,.9); }
+.dp-img-nav:hover { background: #111827; }
 .dp-nav-prev { left: 10px; }
 .dp-nav-next { right: 10px; }
 .dp-img-counter {
-  position: absolute; bottom: 10px; left: 10px; background: rgba(15,23,42,.72); color: #f8fafc;
-  font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; pointer-events: none;
+  position: absolute; bottom: 10px; left: 10px; background: rgba(17,24,39,.72); color: #f9fafb;
+  font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 .dp-img-zoom-pill {
-  position: absolute; bottom: 10px; right: 10px; background: rgba(15,23,42,.75); color: #fff;
-  border: 1px solid rgba(255,255,255,.25); font-size: 11.5px; font-weight: 700;
+  position: absolute; bottom: 10px; right: 10px; background: rgba(17,24,39,.74); color: #ffffff;
+  border: 1px solid rgba(255,255,255,.2); font-size: 11.5px; font-weight: 500;
   padding: 5px 10px; border-radius: 999px; cursor: pointer; z-index: 5;
+  display: inline-flex; align-items: center; gap: 5px;
 }
-.dp-img-zoom-pill:hover { background: #0ea578; border-color: #0ea578; }
+.dp-img-zoom-pill:hover { background: #000000; }
 .dp-img-floating-close {
-  position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.28); background: rgba(15,23,42,.72); color: #fff;
-  font-size: 16px; font-weight: 700; cursor: pointer; z-index: 6;
+  position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.24); background: rgba(17,24,39,.72); color: #ffffff;
+  cursor: pointer; z-index: 6; display: flex; align-items: center; justify-content: center;
 }
 
 /* Fullscreen Lightbox */
 .dp-lightbox {
-  position: fixed; inset: 0; z-index: 2147483647; background: rgba(2,6,23,.96);
+  position: fixed; inset: 0; z-index: 2147483647; background: rgba(9,11,15,.96);
   display: none; align-items: center; justify-content: center;
 }
 .dp-lightbox.open { display: flex; }
@@ -229,52 +316,52 @@
 }
 .dp-lb-close {
   position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px;
-  width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3);
-  background: rgba(15,23,42,.8); color: #fff; font-size: 18px; font-weight: 700;
-  cursor: pointer; z-index: 10;
+  width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+  background: rgba(17,24,39,.8); color: #ffffff;
+  cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center;
 }
 .dp-lb-caption {
   position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 50%;
-  transform: translateX(-50%); background: rgba(15,23,42,.8); color: #e2e8f0;
-  font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+  transform: translateX(-50%); background: rgba(17,24,39,.8); color: #e5e7eb;
+  font-size: 11.5px; font-weight: 500; padding: 5px 12px; border-radius: 999px;
   white-space: nowrap; pointer-events: none; z-index: 10;
 }
 
-.dp-table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow-x: auto; }
-.dp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
-.dp-table th { background: #f8fafc; color: #475569; font-weight: 700; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
-.dp-table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-.dp-table tr:hover td { background: #f8fafc; }
-.dp-table-thumb { width: 42px; height: 50px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+/* Table View */
+.dp-table-wrap { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; overflow-x: auto; }
+.dp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; font-variant-numeric: tabular-nums; }
+.dp-table th {
+  background: #fafafa; color: #6b7280; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em;
+  padding: 10px 12px; border-bottom: 1px solid #e5e7eb; white-space: nowrap;
+}
+.dp-table td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.dp-table tr:hover td { background: #fafafa; }
+.dp-table-thumb { width: 40px; height: 48px; object-fit: cover; border-radius: 5px; cursor: pointer; background: #f3f4f6; }
 
 .dp-qr-box {
-  display: flex; align-items: center; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
-  border-radius: 10px; padding: 8px 10px; font-size: 11.5px; color: #475569;
+  display: flex; align-items: center; gap: 12px; background: #fafafa; border: 1px solid #e5e7eb;
+  border-radius: 8px; padding: 8px 10px; font-size: 11.5px; color: #4b5563;
 }
-.dp-btn-active { background: #0ea578; color: #fff; border-color: #0ea578; }
-.dp-favs-btn { border-color: #fcd34d; background: #fffbeb; color: #b45309; }
-.dp-favs-btn:hover { background: #fef3c7; }
-.dp-favs-active { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; }
-.dp-active-lbl { font-size: 10.5px; color: #64748b; }
-.dp-active-lbl.inactive { color: #d97706; font-weight: 600; }
 .dp-filter-badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
-  background: #0ea578; color: #fff; font-size: 10px; font-weight: 700; margin-left: 3px;
+  background: #111827; color: #ffffff; font-size: 10px; font-weight: 600; margin-left: 2px;
 }
-.dp-main { position: relative; }
 .dp-scroll-top {
   position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  width: 40px; height: 40px; border-radius: 999px; border: 1px solid #cbd5e1;
-  background: rgba(255,255,255,.94); color: #0f172a; font-size: 18px; font-weight: 800;
-  box-shadow: 0 6px 18px rgba(15,23,42,.16); cursor: pointer; z-index: 20;
+  width: 38px; height: 38px; border-radius: 999px; border: 1px solid #e5e7eb;
+  background: rgba(255,255,255,.95); color: #111827;
+  box-shadow: 0 6px 18px rgba(0,0,0,.1); cursor: pointer; z-index: 20;
   display: none; align-items: center; justify-content: center;
 }
 .dp-scroll-top.visible { display: flex; }
-.dp-scroll-top:hover { background: #0ea578; color: #fff; border-color: #0ea578; }
+.dp-scroll-top:hover { background: #111827; color: #ffffff; border-color: #111827; }
+
 .dp-modal-item-nav {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; font-weight: 600;
+  padding-top: 10px; border-top: 1px solid #f3f4f6; font-size: 12px; color: #6b7280;
+  font-variant-numeric: tabular-nums;
 }
 .dp-modal-item-nav .dp-btn { padding: 6px 10px; font-size: 12px; }
 
@@ -283,47 +370,45 @@
 .dp-search-wrap .dp-search { width: 100%; min-width: 0; }
 .dp-ac-list {
   display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0;
-  background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
-  box-shadow: 0 12px 28px rgba(15,23,42,.15); z-index: 60; max-height: 260px; overflow-y: auto;
+  background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.1); z-index: 60; max-height: 260px; overflow-y: auto;
 }
 .dp-ac-list.open { display: block; }
 .dp-ac-item {
   width: 100%; border: none; background: transparent; padding: 9px 12px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: 13px; color: #0f172a; cursor: pointer; text-align: left;
-  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px; color: #111827; cursor: pointer; text-align: left;
+  border-bottom: 1px solid #f3f4f6;
 }
 .dp-ac-item:last-child { border-bottom: none; }
-.dp-ac-item:hover { background: #f0fdf4; color: #0a8560; }
-.dp-ac-item small { font-size: 11px; color: #64748b; background: #f1f5f9; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+.dp-ac-item:hover { background: #f9fafb; }
+.dp-ac-item small {
+  font-size: 10.5px; color: #6b7280; background: #f3f4f6;
+  padding: 2px 7px; border-radius: 999px; flex-shrink: 0;
+}
 
 /* Modal Product Attributes & Seller Feedback */
-.dp-detail-loading { font-size: 12px; color: #64748b; padding: 6px 0; }
-.dp-detail-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-size: 11.5px; }
+.dp-detail-loading { font-size: 12px; color: #6b7280; padding: 4px 0; }
+.dp-detail-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dp-attr-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
   margin-bottom: 8px;
 }
 .dp-attr-item {
-  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px;
+  background: #fafafa; border: 1px solid #e5e7eb; border-radius: 7px; padding: 6px 9px;
   display: flex; flex-direction: column; gap: 1px; font-size: 11.5px;
 }
-.dp-attr-item span { color: #64748b; font-size: 10.5px; }
-.dp-attr-item b { color: #0f172a; font-weight: 600; }
+.dp-attr-item span { color: #6b7280; font-size: 10.5px; }
+.dp-attr-item b { color: #111827; font-weight: 600; }
 .dp-feedback-box {
-  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px;
-  font-size: 12px; color: #334155;
+  background: #fafafa; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px;
+  font-size: 12px; color: #374151;
 }
-.dp-feedback-box summary { cursor: pointer; font-weight: 700; color: #0f172a; user-select: none; }
+.dp-feedback-box summary { cursor: pointer; font-weight: 600; color: #111827; user-select: none; }
 .dp-feedback-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
-.dp-feedback-row { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 8px; font-size: 11.5px; line-height: 1.4; }
-.dp-update-btn {
-  background: #0284c7; border-color: #0284c7; color: #fff;
-  font-size: 12px; padding: 6px 10px; border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);
-}
-.dp-update-btn:hover { background: #0369a1; border-color: #0369a1; }
+.dp-feedback-row { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 6px 8px; font-size: 11.5px; line-height: 1.4; }
 
+#dp-progress { color: #374151; font-weight: 500; }
 #dp-progress:empty { display: none; }
 .dp-mobile-only { display: none; }
 .dp-expand-btn { display: none; }
@@ -340,7 +425,7 @@
     right: 12px;
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     padding: 10px 15px;
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   #dp-root {
@@ -352,165 +437,78 @@
   .dp-hide-xs { display: none !important; }
   #dp-favs-btn, #dp-close-btn { order: 0; }
 
-  .dp-topbar {
-    padding: 6px 8px;
-    gap: 5px;
-  }
-  .dp-topbar-head {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    gap: 5px;
-  }
-  .dp-brand { font-size: 15px; margin-right: auto; white-space: nowrap; }
+  .dp-topbar { padding: 6px 8px; gap: 5px; }
+  .dp-topbar-head { display: flex; align-items: center; width: 100%; gap: 5px; }
+  .dp-brand { font-size: 14.5px; margin-right: auto; white-space: nowrap; }
   .dp-brand span { font-size: 10px; padding: 1px 6px; }
-  .dp-topbar-head .dp-btn {
-    padding: 5px 9px;
-    font-size: 12px;
-    border-radius: 8px;
-  }
+  .dp-topbar-head .dp-btn { padding: 5px 8px; font-size: 12px; border-radius: 7px; }
 
-  .dp-topbar-collapsible {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    width: 100%;
-  }
-  .dp-search-row {
-    display: flex;
-    gap: 5px;
-    width: 100%;
-  }
+  .dp-topbar-collapsible { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+  .dp-search-row { display: flex; gap: 5px; width: 100%; }
   .dp-search-wrap { flex: 1 1 auto; min-width: 0; }
   .dp-search {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 16px; /* Prevents iOS Safari auto-zoom */
-    padding: 6px 10px;
-    height: 34px;
+    flex: 1 1 auto; min-width: 0; font-size: 16px;
+    padding: 6px 10px; height: 34px;
   }
-  .dp-search-row .dp-btn {
-    padding: 0 11px;
-    height: 34px;
-    font-size: 12px;
-    flex-shrink: 0;
-  }
+  .dp-search-row .dp-btn { padding: 0 12px; height: 34px; font-size: 12px; flex-shrink: 0; }
   .dp-topbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 1px;
-    -webkit-overflow-scrolling: touch;
+    display: flex; align-items: center; gap: 5px; width: 100%;
+    overflow-x: auto; padding-bottom: 1px; -webkit-overflow-scrolling: touch;
   }
   .dp-topbar-actions::-webkit-scrollbar { display: none; }
   .dp-topbar-actions .dp-btn, .dp-topbar-actions .dp-select {
-    padding: 5px 9px;
-    font-size: 11.5px;
-    height: 30px;
-    flex-shrink: 0;
+    padding: 5px 9px; font-size: 11.5px; height: 30px; flex-shrink: 0;
   }
 
-  /* Auto-collapsing compact mode when scrolling down on mobile */
-  #dp-root.dp-compact .dp-topbar-collapsible {
-    display: none;
-  }
-  #dp-root.dp-compact .dp-statusbar:not(.is-scanning) {
-    display: none;
-  }
-  #dp-root.dp-compact .dp-expand-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
+  #dp-root.dp-compact .dp-topbar-collapsible { display: none; }
+  #dp-root.dp-compact .dp-statusbar:not(.is-scanning) { display: none; }
+  #dp-root.dp-compact .dp-expand-btn { display: inline-flex; align-items: center; justify-content: center; }
 
   .dp-body { position: relative; }
   .dp-sidebar-backdrop.open {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.48);
-    z-index: 25;
+    display: block; position: fixed; inset: 0;
+    background: rgba(17, 24, 39, 0.45); z-index: 25;
   }
   .dp-sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: min(86vw, 310px);
-    z-index: 30;
-    transform: translateX(-105%);
-    transition: transform .22s ease;
-    box-shadow: 12px 0 32px rgba(15, 23, 42, 0.25);
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(86vw, 305px); z-index: 30;
+    transform: translateX(-105%); transition: transform .22s ease;
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.18);
     padding-top: calc(14px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   }
   .dp-sidebar.open { transform: translateX(0); }
   .dp-sidebar .dp-input, .dp-sidebar .dp-select { font-size: 16px; }
 
-  .dp-statusbar {
-    padding: 4px 8px;
-    font-size: 11px;
-    gap: 4px;
-  }
+  .dp-statusbar { padding: 5px 10px; font-size: 11px; gap: 4px; }
   .dp-stats {
-    gap: 5px;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    width: 100%;
-    -webkit-overflow-scrolling: touch;
+    gap: 6px; overflow-x: auto; flex-wrap: nowrap;
+    width: 100%; -webkit-overflow-scrolling: touch;
   }
   .dp-stats::-webkit-scrollbar { display: none; }
-  .dp-pill { white-space: nowrap; font-size: 10.5px; padding: 2px 7px; }
 
   .dp-grid-wrap { padding: 8px; }
-  .dp-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .dp-card { border-radius: 11px; }
-  .dp-card-body { padding: 8px; gap: 3px; }
-  .dp-card-title { font-size: 12px; min-height: 31px; }
+  .dp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dp-card { border-radius: 9px; }
+  .dp-card-body { padding: 9px; gap: 3px; }
+  .dp-card-title { font-size: 12px; min-height: 32px; }
   .dp-price-now { font-size: 13.5px; }
   .dp-price-old { font-size: 11px; }
-  .dp-metrics { font-size: 10px; gap: 5px; padding: 4px 5px; }
-  .dp-seller-row { font-size: 10px; flex-wrap: wrap; gap: 4px; }
+  .dp-metrics { font-size: 10.5px; gap: 8px; }
+  .dp-seller-row { font-size: 10.5px; }
 
-  /* Full-height large photo modal on mobile */
   .dp-modal-bg { padding: 0; align-items: flex-end; }
   .dp-modal {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 95vh;
-    max-height: 95vh;
-    border-radius: 16px 16px 0 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column; width: 100%;
+    height: 95vh; max-height: 95vh; border-radius: 14px 14px 0 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
-  .dp-modal-left {
-    flex-shrink: 0;
-    width: 100%;
-    min-height: 0;
-  }
-  .dp-modal-main-img {
-    flex-shrink: 0;
-    width: 100%;
-    height: 56vh;
-    min-height: 340px;
-    max-height: 540px;
-  }
-  .dp-modal-main-img img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
+  .dp-modal-left { flex-shrink: 0; width: 100%; min-height: 0; }
+  .dp-modal-main-img { flex-shrink: 0; width: 100%; height: 56vh; min-height: 340px; max-height: 540px; }
+  .dp-modal-main-img img { width: 100%; height: 100%; object-fit: contain; }
   .dp-modal-thumbs img { width: 52px; height: 52px; }
   .dp-modal-right {
-    flex-shrink: 0;
-    overflow: visible;
-    padding: 14px 14px calc(22px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0; overflow: visible;
+    padding: 16px 15px calc(24px + env(safe-area-inset-bottom, 0px));
   }
   .dp-modal-desc { max-height: none; }
 }
@@ -1224,6 +1222,27 @@
 
   const SDS = (window.__SDS = window.__SDS || {});
 
+  const ICONS = {
+    radar: '<svg class="dp-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg>',
+    search: '<svg class="dp-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    sliders: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="10" cy="18" r="2" fill="#fff"/></svg>',
+    bookmark: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>',
+    bookmarkFill: '<svg class="dp-ico dp-ico-fill" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>',
+    table: '<svg class="dp-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>',
+    grid: '<svg class="dp-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+    bell: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg>',
+    close: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    expand: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+    share: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="m16 6-4-4-4 4M12 2v13"/></svg>',
+    check: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+    up: '<svg class="dp-ico" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>',
+    ext: '<svg class="dp-ico dp-ico-sm" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>',
+    heart: '<svg class="dp-ico dp-ico-sm" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.7-7.5-10.3A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.8c0 5.6-7.5 10.3-7.5 10.3z"/></svg>',
+    bag: '<svg class="dp-ico dp-ico-sm" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>',
+    eye: '<svg class="dp-ico dp-ico-sm" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+    msg: '<svg class="dp-ico dp-ico-sm" viewBox="0 0 24 24"><path d="M21 14a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+  };
+
   const CATEGORIES = [
     { id: '', label: 'Tüm Kategoriler' },
     { id: '60005', label: 'Giyim' },
@@ -1279,7 +1298,7 @@
 
     const fab = document.createElement('button');
     fab.id = 'dp-fab';
-    fab.textContent = '🛍️ Fırsat Tarayıcı';
+    setHTML(fab, `${ICONS.radar}<span>Fırsat Tarayıcı</span>`);
     document.documentElement.appendChild(fab);
 
     const root = document.createElement('div');
@@ -1287,17 +1306,17 @@
     setHTML(root, `
       <div class="dp-topbar" id="dp-topbar">
         <div class="dp-topbar-head">
-          <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">PRO</span></div>
-          <button id="dp-update-btn" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut! Güncellemek için tıklayın."></button>
-          <button id="dp-expand-top" class="dp-btn dp-expand-btn" title="Arama çubuğunu göster">🔍</button>
-          <button id="dp-favs-btn" class="dp-btn dp-favs-btn" title="Kaydettiğin Favori İlanlar">⭐ <span class="dp-hide-xs">Favoriler </span>(<b id="dp-favs-count">0</b>)</button>
-          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ <span class="dp-hide-xxs">Filtre</span></button>
-          <button id="dp-close-btn" class="dp-btn">✕<span class="dp-hide-xs"> Kapat</span></button>
+          <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">v1.9</span></div>
+          <button id="dp-update-btn" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut"></button>
+          <button id="dp-expand-top" class="dp-btn dp-expand-btn" title="Arama çubuğunu göster">${ICONS.search}</button>
+          <button id="dp-favs-btn" class="dp-btn dp-favs-btn" title="Kaydedilen İlanlar">${ICONS.bookmark}<span class="dp-hide-xs">Favoriler</span> (<b id="dp-favs-count">0</b>)</button>
+          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">${ICONS.sliders}<span class="dp-hide-xxs">Filtre</span></button>
+          <button id="dp-close-btn" class="dp-btn">${ICONS.close}<span class="dp-hide-xs">Kapat</span></button>
         </div>
         <div class="dp-topbar-collapsible">
           <div class="dp-search-row">
             <div class="dp-search-wrap">
-              <input id="dp-q" class="dp-input dp-search" type="search" autocomplete="off" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+              <input id="dp-q" class="dp-input dp-search" type="search" autocomplete="off" placeholder="Marka, model veya anahtar kelime ara..." />
               <div id="dp-ac-list" class="dp-ac-list"></div>
             </div>
             <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
@@ -1310,13 +1329,13 @@
               <option value="NEWEST">En Yeniler</option>
               <option value="MOST_LIKED">En Çok Beğenilen</option>
             </select>
-            <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
-            <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1000)</button>
-            <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
+            <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">Tara (300)</button>
+            <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">Derin Tara (1000)</button>
+            <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat aralıklarına bölerek tara">Fiyat Dilimli</button>
             <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
-            <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
-            <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
-            <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+            <button id="dp-view-btn" class="dp-btn" title="Görünüm Değiştir">${ICONS.table}<span>Tablo</span></button>
+            <button id="dp-watch-btn" class="dp-btn" title="60 saniyede bir yeni ilan kontrolü">${ICONS.bell}<span>Alarm</span></button>
+            <button id="dp-csv-btn" class="dp-btn" title="Listeyi CSV olarak indir">CSV</button>
           </div>
         </div>
       </div>
@@ -1324,19 +1343,20 @@
       <div class="dp-body">
         <div class="dp-sidebar-backdrop" id="dp-sidebar-backdrop"></div>
         <aside class="dp-sidebar" id="dp-sidebar">
-          <div class="dp-mobile-only" style="justify-content:space-between;width:100%;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
-            <b style="font-size:14px;">Filtreler & Sıralama</b>
-            <button id="dp-sidebar-close" class="dp-btn dp-btn-primary" style="padding:5px 12px;font-size:12px;">✓ Uygula</button>
+          <div class="dp-mobile-only" style="justify-content:space-between;width:100%;padding-bottom:10px;border-bottom:1px solid #e5e7eb;">
+            <b style="font-size:13.5px;letter-spacing:-0.01em;">Filtreler ve Sıralama</b>
+            <button id="dp-sidebar-close" class="dp-btn dp-btn-primary" style="padding:5px 12px;font-size:12px;">Uygula</button>
           </div>
+
           <div>
-            <div class="dp-sec-title">Sunucu Filtreleri (API)</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="dp-sec-title">Sunucu Filtreleri</div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
               <select id="dp-cat" class="dp-select">
                 ${CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
               </select>
               <select id="dp-cond" class="dp-select">
                 <option value="">Tüm Durumlar</option>
-                <option value="NEW_WITH_TAGS">Yeni & Etiketli</option>
+                <option value="NEW_WITH_TAGS">Yeni &amp; Etiketli</option>
                 <option value="LIKE_NEW">Yeni</option>
                 <option value="GENTLY_WORN">Az Kullanılmış</option>
               </select>
@@ -1344,15 +1364,15 @@
                 <input id="dp-minp" class="dp-input" type="number" min="0" placeholder="Min TL" />
                 <input id="dp-maxp" class="dp-input" type="number" min="0" placeholder="Max TL" />
               </div>
-              <button id="dp-apply-api" class="dp-btn dp-btn-primary">Filtrelerle Ara</button>
+              <button id="dp-apply-api" class="dp-btn dp-btn-primary">Filtreleri Uygula</button>
             </div>
           </div>
 
           <div>
-            <div class="dp-sec-title">Anlık Sıralama (Çekilenler)</div>
+            <div class="dp-sec-title">Yerel Sıralama</div>
             <select id="dp-local-sort" class="dp-select" style="width:100%;">
-              <option value="API">API Sırası</option>
-              <option value="DEAL_DESC">🔥 Piyasa Altı Fırsat</option>
+              <option value="API">Varsayılan Sıra</option>
+              <option value="DEAL_DESC">Piyasa Altı Fırsat</option>
               <option value="DISC_DESC">En Yüksek İndirim %</option>
               <option value="PRICE_ASC">En Düşük Fiyat</option>
               <option value="PRICE_DESC">En Yüksek Fiyat</option>
@@ -1364,31 +1384,31 @@
           </div>
 
           <div>
-            <div class="dp-sec-title">Fırsat & İndirim Filtreleri</div>
+            <div class="dp-sec-title">Fırsat ve Kalite</div>
             <div style="margin-bottom:8px;">
-              <label style="font-size:12px;color:#475569;display:flex;justify-content:space-between;">
-                <span>Min İndirim Oranı</span><b id="dp-mindisc-val">%0</b>
+              <label style="font-size:12px;color:#4b5563;display:flex;justify-content:space-between;">
+                <span>Min. İndirim Oranı</span><b id="dp-mindisc-val" style="color:#111827;">%0</b>
               </label>
-              <input id="dp-mindisc" type="range" min="0" max="80" step="5" value="0" style="width:100%;accent-color:#0ea578;" />
+              <input id="dp-mindisc" type="range" min="0" max="80" step="5" value="0" style="width:100%;accent-color:#111827;" />
             </div>
             <label class="dp-check"><input type="checkbox" id="dp-f-realdisc" /> <span>Gerçek İndirim (Çok Al Hariç)</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-disc" /> <span>Tüm İndirim / Kampanyalar</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-flash" /> <span>⚡ Flash İndirim</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-coupon" /> <span>🎟️ Kuponlu Ürünler</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-minprice" /> <span>📉 En Düşük Fiyat Rozetli</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-freeship" /> <span>📦 Ücretsiz Kargo</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-bid" /> <span>🤝 Teklife Açık</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif / Tatildeki Satıcıları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-trusted" /> <span>🏅 Hızlı Kargo / Süper Satıcı</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-verified" /> <span>🎥 Videolu veya Orijinal</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-disc" /> <span>Tüm İndirim ve Kampanyalar</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-flash" /> <span>Flash İndirim</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-coupon" /> <span>Kuponlu Ürünler</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-minprice" /> <span>En Düşük Fiyat Etiketli</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-freeship" /> <span>Ücretsiz Kargo</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-bid" /> <span>Teklife Açık</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-trusted" /> <span>Hızlı Kargo / Süper Satıcı</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-verified" /> <span>Videolu veya Orijinal</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>Öne Çıkanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>Kusurluları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>Şüpheli İlanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>Pasif / Tatildekileri Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>Yalnızca Favoriler</span></label>
           </div>
 
           <div>
-            <div class="dp-sec-title">Dinamik Filtreler (Çekilenler)</div>
+            <div class="dp-sec-title">Dinamik Özellikler</div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <select id="dp-f-brand" class="dp-select"><option value="">Tüm Markalar</option></select>
               <select id="dp-f-color" class="dp-select"><option value="">Tüm Renkler</option></select>
@@ -1397,44 +1417,44 @@
           </div>
 
           <div>
+            <div class="dp-sec-title">Metin Filtresi</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <input id="dp-kw" class="dp-input" type="text" placeholder="İçersin: ör. keten, etiketli" />
+              <input id="dp-ex" class="dp-input" type="text" placeholder="Hariç tut: ör. defolu, replika" />
+            </div>
+          </div>
+
+          <div>
             <div class="dp-sec-title">Kayıtlı Aramalar</div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <select id="dp-saved-searches" class="dp-select"><option value="">Kayıtlı arama seç...</option></select>
               <div class="dp-row">
-                <button id="dp-save-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">💾 Kaydet</button>
-                <button id="dp-del-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">🗑️ Sil</button>
+                <button id="dp-save-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">Kaydet</button>
+                <button id="dp-del-search-btn" class="dp-btn" style="padding:5px 8px;font-size:11.5px;">Sil</button>
               </div>
             </div>
           </div>
 
           <div>
-            <div class="dp-sec-title">Satıcı Kara Listesi</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;">
+            <div class="dp-sec-title">Gizlenen Satıcılar</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#6b7280;">
               <span id="dp-blocked-count">Engelli: 0 satıcı</span>
               <button id="dp-clear-blocked" class="dp-btn" style="padding:4px 8px;font-size:11px;">Temizle</button>
             </div>
           </div>
 
-          <div>
-            <div class="dp-sec-title">Kelime Filtresi (Başlık/Açıklama)</div>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              <input id="dp-kw" class="dp-input" type="text" placeholder="İçersin: ör. keten, deri, sıfır" />
-              <input id="dp-ex" class="dp-input" type="text" placeholder="Hariç tut: ör. defolu, replika" />
-            </div>
-          </div>
-
-          <button id="dp-reset-local" class="dp-btn">Yerel Filtreleri Sıfırla</button>
+          <button id="dp-reset-local" class="dp-btn">Filtreleri Sıfırla</button>
           <div class="dp-row">
-            <button id="dp-export-json" class="dp-btn" style="font-size:11.5px;">💾 Yedekle (JSON)</button>
-            <button id="dp-import-json" class="dp-btn" style="font-size:11.5px;">📂 Yükle</button>
+            <button id="dp-export-json" class="dp-btn" style="font-size:11.5px;">Yedek İndir</button>
+            <button id="dp-import-json" class="dp-btn" style="font-size:11.5px;">Yedek Yükle</button>
             <input id="dp-import-file" type="file" accept="application/json" style="display:none;" />
           </div>
         </aside>
 
         <main class="dp-main">
           <div class="dp-statusbar">
-            <div class="dp-stats" id="dp-stats">Hazır.</div>
-            <div id="dp-progress" style="font-weight:600;color:#0a8560;"></div>
+            <div class="dp-stats" id="dp-stats">Hazır</div>
+            <div id="dp-progress"></div>
           </div>
 
           <div class="dp-grid-wrap" id="dp-grid-wrap">
@@ -1446,7 +1466,7 @@
               <button id="dp-more15" class="dp-btn">+500 Ürün</button>
             </div>
           </div>
-          <button id="dp-scroll-top" class="dp-scroll-top" title="En Üste Dön">↑</button>
+          <button id="dp-scroll-top" class="dp-scroll-top" title="En Üste Dön">${ICONS.up}</button>
         </main>
       </div>
 
@@ -1455,7 +1475,7 @@
       </div>
 
       <div class="dp-lightbox" id="dp-lightbox">
-        <button class="dp-lb-close" id="dp-lb-close" title="Kapat">✕</button>
+        <button class="dp-lb-close" id="dp-lb-close" title="Kapat">${ICONS.close}</button>
         <button class="dp-img-nav dp-nav-prev" data-lbnav="-1" title="Önceki">‹</button>
         <div class="dp-lb-stage" id="dp-lb-stage">
           <img id="dp-lb-img" src="" alt="" />
@@ -1470,59 +1490,84 @@
     return { fab, root };
   }
 
+  function buildCardBadges(p, formatTL) {
+    const out = [];
+    // Slot 1: Single strongest price signal
+    if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
+      out.push(`<span class="dp-badge dp-b-sale">Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
+    } else if (p._discountPct > 0 && p._isRealDiscount) {
+      out.push(`<span class="dp-badge dp-b-sale">-%${p._discountPct}</span>`);
+    } else if (p._belowMedianPct >= 25) {
+      out.push(`<span class="dp-badge dp-b-dark">%${p._belowMedianPct} Piyasa Altı</span>`);
+    } else if (p._discountPct > 0) {
+      out.push(`<span class="dp-badge dp-b-subtle">-%${p._discountPct} Çoklu Alım</span>`);
+    }
+
+    // Slot 2: At most one secondary status/quality tag
+    if (p._isSuspicious) {
+      out.push(`<span class="dp-badge dp-b-warn">Şüpheli İlan</span>`);
+    } else if (p.defected) {
+      out.push(`<span class="dp-badge dp-b-warn">Kusurlu</span>`);
+    } else if (p._isVacation) {
+      out.push(`<span class="dp-badge dp-b-subtle">Satıcı Tatilde</span>`);
+    } else if (p._isOriginal) {
+      out.push(`<span class="dp-badge dp-b-dark">Orijinal</span>`);
+    } else if (p._hasVideo) {
+      out.push(`<span class="dp-badge dp-b-subtle">Videolu</span>`);
+    } else if (p.isBoosted) {
+      out.push(`<span class="dp-badge dp-b-subtle">Öne Çıkan</span>`);
+    }
+    return out.join('');
+  }
+
   function renderCardHTML(p, savedMap) {
     const { esc, formatTL } = SDS.analyzer;
     const isSaved = savedMap.has(p.id);
-    const badges = [];
-    if (p._discountPct > 0) {
-      badges.push(`<span class="dp-badge dp-b-disc">-${p._discountPct}%${p._isMultiBuy ? ' (Çok Al)' : ''}</span>`);
-    }
-    if (p._belowMedianPct >= 25) badges.push(`<span class="dp-badge dp-b-deal">🔥 %${p._belowMedianPct} Piyasa Altı</span>`);
-    if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
-      badges.push(`<span class="dp-badge dp-b-pricedrop">📉 Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
-    }
-    if (p._isOriginal) badges.push(`<span class="dp-badge dp-b-orig">✓ Orijinal</span>`);
-    if (p._hasVideo) badges.push(`<span class="dp-badge dp-b-video">🎥 Video</span>`);
-    if (p._isVacation) badges.push(`<span class="dp-badge dp-b-vac">🏖️ Tatilde</span>`);
-    if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
-    if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
-    if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
-    if (p.hasMinPriceBadge) badges.push(`<span class="dp-badge dp-b-min">En Düşük</span>`);
-    if (p.isBoosted) badges.push(`<span class="dp-badge dp-b-boost">Öne Çıkan</span>`);
-    if (p.defected) badges.push(`<span class="dp-badge dp-b-defect">Kusurlu</span>`);
+    const hasSaleColor = (p._discountPct > 0 && p._isRealDiscount) || (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice);
+
+    const metaParts = [];
+    const condLabel = CONDITIONS[p.condition] || p.condition || '';
+    if (condLabel) metaParts.push(esc(condLabel));
+    if (p._freeShip) metaParts.push('Ücretsiz Kargo');
+    else if (p.hasCoupon) metaParts.push('Kuponlu');
+    else if (p.allowBidding) metaParts.push('Teklife Açık');
+
+    const sellerTags = [];
+    if (p._isSuperSeller) sellerTags.push('<span class="dp-tag-mini" title="Süper Satıcı">Süper</span>');
+    else if (p._hasFastShip) sellerTags.push('<span class="dp-tag-mini" title="Ort. 24 Saatte Kargolar">24s</span>');
 
     return `
       <article class="dp-card" data-id="${p.id}">
         <div class="dp-thumb" data-open="${p.id}">
           <img loading="lazy" src="${esc(p._thumb)}" alt="${esc(p.title)}" />
-          <div class="dp-badges-tl">${badges.join('')}</div>
-          <button class="dp-save-btn ${isSaved ? 'saved' : ''}" data-save="${p.id}" title="Kaydet">${isSaved ? '★' : '☆'}</button>
+          <div class="dp-badges-tl">${buildCardBadges(p, formatTL)}</div>
+          <button class="dp-save-btn ${isSaved ? 'saved' : ''}" data-save="${p.id}" title="Favorilere Kaydet">
+            ${isSaved ? ICONS.bookmarkFill : ICONS.bookmark}
+          </button>
         </div>
         <div class="dp-card-body">
-          <div class="dp-card-brand">${esc(p.brand?.title || 'Marka Yok')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
+          <div class="dp-card-brand">${esc(p.brand?.title || 'Markasız')}${p.size?.title ? ' · ' + esc(p.size.title) : ''}</div>
           <div class="dp-card-title" data-open="${p.id}" title="${esc(p.title)}">${esc(p.title)}</div>
           <div class="dp-card-price">
-            <span class="dp-price-now">${formatTL(p._finalPrice)}</span>
+            <span class="dp-price-now ${hasSaleColor ? 'is-discounted' : ''}">${formatTL(p._finalPrice)}</span>
             ${p._discountPct > 0 ? `<span class="dp-price-old">${formatTL(p._basePrice)}</span>` : ''}
-            ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
+            ${p._promoLabel && !p._isRealDiscount ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
           </div>
-          <div class="dp-meta-row">
-            <span>${esc(CONDITIONS[p.condition] || p.condition || '')}</span>
-            <span>${p._freeShip ? '📦 Ücretsiz Kargo' : (p.allowBidding ? '🤝 Teklife Açık' : '')}</span>
-          </div>
+          <div class="dp-meta-row">${metaParts.join(' · ')}</div>
           <div class="dp-metrics">
-            <span title="Beğeni">❤️ ${p._likes}</span>
-            <span title="Sepette">🛒 ${p._baskets}</span>
-            <span title="Görüntülenme">👁️ ${p._views}</span>
-            ${p._bids ? `<span title="Teklif">💬 ${p._bids}</span>` : ''}
+            <span title="Beğeni">${ICONS.heart} ${p._likes}</span>
+            <span title="Sepette">${ICONS.bag} ${p._baskets}</span>
+            <span title="Görüntülenme">${ICONS.eye} ${p._views}</span>
+            ${p._bids ? `<span title="Teklif">${ICONS.msg} ${p._bids}</span>` : ''}
           </div>
           <div class="dp-seller-row">
-            <span>
-              ${p._isSuperSeller ? '<span title="Süper Satıcı">🏅</span> ' : ''}${p._hasFastShip ? '<span title="Ort. 24 Saatte Kargolar">⚡</span> ' : ''}@${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
-              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}" title="Satıcı son aktiflik">• ${esc(p._lastActive)}</span>` : ''}
-              ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
+            <span class="dp-seller-info">
+              ${sellerTags.join('')}
+              <span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
+              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+              ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Bu satıcıyı gizle">×</button>` : ''}
             </span>
-            <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
+            <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlan ${ICONS.ext}</a>
           </div>
         </div>
       </article>
@@ -1532,24 +1577,25 @@
   function renderTableRowHTML(p, savedMap) {
     const { esc, formatTL } = SDS.analyzer;
     const isSaved = savedMap.has(p.id);
+    const hasSaleColor = p._discountPct > 0 && p._isRealDiscount;
     return `
       <tr data-id="${p.id}">
         <td><img class="dp-table-thumb" data-open="${p.id}" src="${esc(p._thumb)}" loading="lazy" alt="" /></td>
         <td>
-          <div style="font-size:11px;font-weight:700;color:#64748b;">${esc(p.brand?.title || '-')} ${p.size?.title ? '• ' + esc(p.size.title) : ''}</div>
-          <div style="font-weight:600;color:#0f172a;cursor:pointer;max-width:280px;" data-open="${p.id}">${esc(p.title)}</div>
+          <div style="font-size:10.5px;font-weight:600;color:#6b7280;text-transform:uppercase;">${esc(p.brand?.title || '-')}${p.size?.title ? ' · ' + esc(p.size.title) : ''}</div>
+          <div style="font-weight:500;color:#111827;cursor:pointer;max-width:290px;" data-open="${p.id}">${esc(p.title)}</div>
         </td>
         <td>
-          <b style="color:#dc2626;">${formatTL(p._finalPrice)}</b>
-          ${p._discountPct > 0 ? `<div style="font-size:11px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</div>` : ''}
+          <b style="color:${hasSaleColor ? '#b91c1c' : '#111827'};">${formatTL(p._finalPrice)}</b>
+          ${p._discountPct > 0 ? `<div style="font-size:11px;color:#9ca3af;text-decoration:line-through;">${formatTL(p._basePrice)}</div>` : ''}
         </td>
-        <td>${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : '-'}</td>
-        <td>${p._belowMedianPct >= 25 ? `<span class="dp-badge dp-b-deal">-%${p._belowMedianPct}</span>` : '-'}</td>
-        <td style="white-space:nowrap;">❤️ ${p._likes} &nbsp; 🛒 ${p._baskets} &nbsp; 👁️ ${p._views}</td>
-        <td>@${esc(p.owner?.nickname || '-')}</td>
+        <td>${p._discountPct > 0 ? `-%${p._discountPct}` : '—'}</td>
+        <td>${p._belowMedianPct >= 25 ? `-%${p._belowMedianPct}` : '—'}</td>
+        <td style="white-space:nowrap;color:#6b7280;">${ICONS.heart} ${p._likes} &nbsp; ${ICONS.bag} ${p._baskets} &nbsp; ${ICONS.eye} ${p._views}</td>
+        <td style="color:#4b5563;">@${esc(p.owner?.nickname || '-')}</td>
         <td style="white-space:nowrap;">
-          <button class="dp-btn" style="padding:4px 8px;font-size:12px;" data-save="${p.id}">${isSaved ? '★' : '☆'}</button>
-          <a class="dp-btn dp-btn-primary" style="padding:4px 8px;font-size:12px;text-decoration:none;" href="${esc(p._url)}" target="_blank" rel="noopener">Git ↗</a>
+          <button class="dp-btn ${isSaved ? 'dp-favs-active' : ''}" style="padding:5px 8px;" data-save="${p.id}" title="Favori">${isSaved ? ICONS.bookmarkFill : ICONS.bookmark}</button>
+          <a class="dp-btn dp-btn-primary" style="padding:5px 10px;font-size:12px;text-decoration:none;" href="${esc(p._url)}" target="_blank" rel="noopener">Aç ${ICONS.ext}</a>
         </td>
       </tr>
     `;
@@ -1610,7 +1656,7 @@
     fill('dp-f-color', facets.colors, state.local.color, 'Tüm Renkler');
     fill('dp-f-size', facets.sizes, state.local.size, 'Tüm Bedenler');
     const blkEl = $('dp-blocked-count');
-    if (blkEl) blkEl.textContent = `Engelli: ${state.blockedSellers.size} satıcı`;
+    if (blkEl) blkEl.textContent = `Gizli: ${state.blockedSellers.size} satıcı`;
     const ssEl = $('dp-saved-searches');
     if (ssEl && Array.isArray(state.savedSearches)) {
       const cur = ssEl.value;
@@ -1658,8 +1704,8 @@
     const btn = $('dp-filter-toggle');
     if (btn) {
       setHTML(btn, count > 0
-        ? `⚙️ <span class="dp-hide-xxs">Filtre</span> <span class="dp-filter-badge">${count}</span>`
-        : `⚙️ <span class="dp-hide-xxs">Filtre</span>`);
+        ? `${ICONS.sliders}<span class="dp-hide-xxs">Filtre</span> <span class="dp-filter-badge">${count}</span>`
+        : `${ICONS.sliders}<span class="dp-hide-xxs">Filtre</span>`);
     }
   }
 
@@ -1668,16 +1714,16 @@
     updateFavsButton(state);
     updateFilterBadge(state);
     const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
-    const promoCount = state.items.filter(p => p._hasPromo).length;
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
-    const flashCount = state.items.filter(p => p.isFlashSale).length;
 
     setHTML($('dp-stats'), `
-      <span class="dp-pill">Çekilen: <b>${state.items.length}</b> / ${state.totalCount ? state.totalCount.toLocaleString('tr-TR') + '+' : '?'}</span>
-      <span class="dp-pill dp-pill-green">Gösterilen: <b>${filtered.length}</b></span>
-      <span class="dp-pill dp-pill-red">Gerçek İndirim: <b>${realDiscCount}</b> (Toplam Kampanya: ${promoCount})</span>
-      ${flashCount ? `<span class="dp-pill">⚡ Flash: <b>${flashCount}</b></span>` : ''}
-      <span>Sayfa: ${state.nextPage}${state.totalPages ? '/' + state.totalPages : ''}</span>
+      <span class="dp-stat-item">Taranan <b>${state.items.length}</b>${state.totalCount ? ` / ${state.totalCount.toLocaleString('tr-TR')}+` : ''}</span>
+      <span class="dp-stat-sep">·</span>
+      <span class="dp-stat-item">Gösterilen <b>${filtered.length}</b></span>
+      <span class="dp-stat-sep">·</span>
+      <span class="dp-stat-item">Gerçek İndirim <b>${realDiscCount}</b></span>
+      <span class="dp-stat-sep">·</span>
+      <span class="dp-stat-item">Sayfa <b>${state.nextPage}</b>${state.totalPages ? '/' + state.totalPages : ''}</span>
     `);
 
     const grid = $('dp-grid');
@@ -1687,7 +1733,6 @@
     const prevFiltered = currentFiltered;
     const expectedClass = state.viewMode === 'table' ? 'dp-table-wrap' : 'dp-grid';
 
-    // Seamless in-place append when existing rendered items remain in exact order
     if (
       appendOnly &&
       prevRendered > 0 &&
@@ -1709,15 +1754,15 @@
 
     if (!filtered.length) {
       grid.className = 'dp-grid';
-      let emptyMsg = 'Başlamak için yukarıdan "Ara" veya "Fırsat" butonuna tıkla.';
+      let emptyMsg = 'Başlamak için yukarıdan arama yapın veya "Tara (300)" butonunu kullanın.';
       if (state.local.onlySaved) {
         emptyMsg = state.savedMap.size === 0
-          ? '⭐ Henüz favori ilan kaydetmedin.<br/><span style="font-size:12.5px;display:inline-block;margin-top:6px;">Beğendiğin ilanların sağ üstündeki <b>☆</b> yıldızına dokunarak buraya ekleyebilirsin. Kaydettiğin ilanlar tarayıcı hafızasında kalıcı tutulur ve fiyatı düştüğünde <b>📉 Düştü</b> rozetiyle işaretlenir.</span>'
-          : `⭐ Kayıtlı <b>${state.savedMap.size}</b> favori ilanın var ancak seçili diğer yerel filtrelere uymuyor. Sol menüden "Yerel Filtreleri Sıfırla" ile tümünü görebilirsin.`;
+          ? 'Henüz kaydedilmiş favori ilan bulunmuyor.<br/><span style="font-size:12px;display:inline-block;margin-top:6px;color:#9ca3af;">İlan kartlarının sağ üstündeki yer imi ikonuna tıklayarak ilanları buraya kaydedebilir ve fiyat düşüşlerini takip edebilirsiniz.</span>'
+          : `Kayıtlı <b>${state.savedMap.size}</b> favori ilanınız mevcut ancak seçili diğer filtrelere uymuyor. "Filtreleri Sıfırla" ile tümünü görebilirsiniz.`;
       } else if (state.items.length) {
-        emptyMsg = 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.';
+        emptyMsg = 'Seçili filtrelere uygun ilan bulunamadı. Daha fazla ürün tarayabilir veya filtreleri gevşetebilirsiniz.';
       }
-      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;line-height:1.5;">${emptyMsg}</div>`);
+      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:56px 16px;color:#6b7280;line-height:1.5;font-size:13px;">${emptyMsg}</div>`);
       return;
     }
 
@@ -1767,7 +1812,7 @@
     }
     const cap = $('dp-lb-caption');
     if (cap) {
-      cap.textContent = `${state.modalImgIdx + 1} / ${imgs.length} • Yakınlaştırmak için fotoğrafa dokunun`;
+      cap.textContent = `${state.modalImgIdx + 1} / ${imgs.length} · Yakınlaştırmak için görsele dokunun`;
     }
     lb.querySelectorAll('[data-lbnav]').forEach(btn => {
       btn.style.display = imgs.length > 1 ? 'flex' : 'none';
@@ -1778,89 +1823,7 @@
     if (!state.modalItem) return;
     state.lightboxZoomed = false;
     $('dp-lightbox')?.classList.add('open');
-    renderModalExtra(p);
     renderLightbox(state);
-  }
-
-  function renderModalExtra(p) {
-    const container = $('dp-modal-extra');
-    if (!container || !p) return;
-    const { esc } = SDS.analyzer;
-    const d = p._detail;
-
-    if (p._detailLoading && !d) {
-      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
-      return;
-    }
-    if (!d) {
-      container.replaceChildren();
-      return;
-    }
-
-    const attrs = Array.isArray(d.categoryAttributes) ? d.categoryAttributes.filter(a => a?.name && a?.value) : [];
-    const badges = Array.isArray(d.sellerBadges) ? d.sellerBadges : (Array.isArray(p.sellerBadges) ? p.sellerBadges : []);
-    const feedbacks = Array.isArray(d.owner?.feedback?.sellerFeedbacks) ? d.owner.feedback.sellerFeedbacks : [];
-    const delivery = d.shipmentDeliveryDate || '';
-    const ctaText = d.ctaSubInfo?.text || '';
-
-    const parts = [];
-    if (delivery || ctaText || p._hasApprovedBid) {
-      parts.push(`<div class="dp-detail-pills">
-        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
-        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
-        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
-      </div>`);
-    }
-
-    if (attrs.length) {
-      parts.push(`<div class="dp-attr-grid">
-        ${attrs.map(a => `<div class="dp-attr-item"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}
-      </div>`);
-    }
-
-    if (badges.length) {
-      parts.push(`<div class="dp-detail-pills">
-        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
-      </div>`);
-    }
-
-    if (feedbacks.length) {
-      parts.push(`<details class="dp-feedback-box">
-        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
-        <div class="dp-feedback-list">
-          ${feedbacks.slice(0, 8).map(fb => {
-            const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
-            const rating = fb.rate || fb.rating || '';
-            const author = fb.memberName || fb.nickname || '';
-            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
-          }).join('')}
-        </div>
-      </details>`);
-    }
-
-    setHTML(container, parts.join(''));
-  }
-
-  function renderAutocomplete(suggestions) {
-    const list = $('dp-ac-list');
-    if (!list) return;
-    if (!Array.isArray(suggestions) || !suggestions.length) {
-      list.classList.remove('open');
-      list.replaceChildren();
-      return;
-    }
-    const { esc } = SDS.analyzer;
-    const typeLabels = { BRAND: 'Marka', BRAND_AND_CATEGORY: 'Kategori', MEMBER: 'Satıcı' };
-    setHTML(list, suggestions.slice(0, 8).map(s => {
-      const val = s.keyword || s.title || s.name || s.nickname || '';
-      const label = s.title || s.keyword || s.name || s.nickname || '';
-      const sub = s.subText || typeLabels[s.type] || '';
-      return `<button type="button" class="dp-ac-item" data-ac="${esc(val)}">
-        <span>${esc(label)}</span>
-        ${sub ? `<small>${esc(sub)}</small>` : ''}
-      </button>`;
-    }).join(''));
-    list.classList.add('open');
   }
 
   function closeLightbox(state) {
@@ -1874,10 +1837,11 @@
     const { esc, formatTL } = SDS.analyzer;
     const imgs = getModalImages(p);
     const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
-
     const modalIdx = currentFiltered.findIndex(x => x.id === p.id);
     const colorsText = (p._colors?.length ? p._colors : (p.color?.title ? [p.color.title] : [])).join(', ');
     const feedbackCount = p.owner?.feedback?.feedbackCount;
+    const isSaved = state.savedMap.has(p.id);
+    const hasSaleColor = p._discountPct > 0 && p._isRealDiscount;
 
     setHTML($('dp-modal'), `
       <div class="dp-modal-left">
@@ -1888,8 +1852,8 @@
             <button class="dp-img-nav dp-nav-next" data-mnav="1" title="Sonraki Fotoğraf">›</button>
             <span class="dp-img-counter">${state.modalImgIdx + 1} / ${imgs.length}</span>
           ` : ''}
-          <button class="dp-img-zoom-pill" id="dp-m-zoom" title="Tam Ekran Büyüt">🔍 Büyüt</button>
-          <button class="dp-img-floating-close dp-mobile-only" data-mclose="1" title="Kapat">✕</button>
+          <button class="dp-img-zoom-pill" id="dp-m-zoom" title="Tam Ekran Büyüt">${ICONS.expand}<span>Büyüt</span></button>
+          <button class="dp-img-floating-close dp-mobile-only" data-mclose="1" title="Kapat">${ICONS.close}</button>
         </div>
         ${imgs.length > 1 ? `
           <div class="dp-modal-thumbs">
@@ -1900,52 +1864,54 @@
       <div class="dp-modal-right">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div>
-            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${colorsText ? '• ' + esc(colorsText) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
-            <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
+            <div style="font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;">
+              ${esc(p.brand?.title || 'Markasız')}${colorsText ? ' · ' + esc(colorsText) : ''}${p.size?.title ? ' · ' + esc(p.size.title) : ''}
+            </div>
+            <h2 style="margin:4px 0 0;font-size:17px;font-weight:600;color:#111827;line-height:1.35;letter-spacing:-0.015em;">${esc(p.title)}</h2>
           </div>
-          <button id="dp-m-close" class="dp-btn dp-hide-xs">✕</button>
+          <button id="dp-m-close" class="dp-btn dp-hide-xs" style="padding:6px 9px;">${ICONS.close}</button>
         </div>
 
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:24px;font-weight:800;color:#dc2626;">${formatTL(p._finalPrice)}</span>
-          ${p._discountPct > 0 ? `<span style="font-size:15px;color:#94a3b8;text-decoration:line-through;">${formatTL(p._basePrice)}</span>` : ''}
-          ${p._discountPct > 0 ? `<span class="dp-badge dp-b-disc">-${p._discountPct}%</span>` : ''}
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums;">
+          <span style="font-size:22px;font-weight:700;letter-spacing:-0.02em;color:${hasSaleColor ? '#b91c1c' : '#111827'};">${formatTL(p._finalPrice)}</span>
+          ${p._discountPct > 0 ? `<span style="font-size:14px;color:#9ca3af;text-decoration:line-through;">${formatTL(p._basePrice)}</span>` : ''}
+          ${p._discountPct > 0 ? `<span class="dp-badge ${p._isRealDiscount ? 'dp-b-sale' : 'dp-b-subtle'}">-%${p._discountPct}</span>` : ''}
           ${p._promoLabel ? `<span class="dp-promo-lbl">${esc(p._promoLabel)}</span>` : ''}
         </div>
 
-        <div class="dp-metrics">
-          <span>❤️ ${p._likes} Beğeni</span>
-          <span>🛒 ${p._baskets} Sepet</span>
-          <span>👁️ ${p._views} Görüntüleme</span>
-          <span>💬 ${p._bids} Teklif</span>
+        <div class="dp-metrics" style="padding:8px 10px;background:#fafafa;border:1px solid #e5e7eb;border-radius:8px;margin-top:0;">
+          <span>${ICONS.heart} ${p._likes} beğeni</span>
+          <span>${ICONS.bag} ${p._baskets} sepet</span>
+          <span>${ICONS.eye} ${p._views} görüntülenme</span>
+          <span>${ICONS.msg} ${p._bids} teklif</span>
         </div>
 
-        <div style="font-size:12.5px;color:#475569;line-height:1.5;">
-          <b>Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} •
-          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'}<br/>
-          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} ${p._score ? `(⭐ ${p._score})` : ''} ${feedbackCount ? `(${feedbackCount} değerlendirme)` : ''}
-          ${p._lastActive ? ` • <span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">Son Aktif: ${esc(p._lastActive)}</span>` : ''}
-          ${p.createdDate ? ` • <b>Eklenme:</b> ${esc(p.createdDate)}` : ''}
+        <div style="font-size:12px;color:#4b5563;line-height:1.6;">
+          <b style="color:#111827;">Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} ·
+          <b style="color:#111827;">Kargo:</b> ${p._freeShip ? 'Ücretsiz (Satıcı Öder)' : 'Alıcı Öder'}<br/>
+          <b style="color:#111827;">Satıcı:</b> @${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}${feedbackCount ? ` · ${feedbackCount} değerlendirme` : ''}
+          ${p._lastActive ? ` · <span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">Son aktif: ${esc(p._lastActive)}</span>` : ''}
+          ${p.createdDate ? ` · <b style="color:#111827;">Yüklenme:</b> ${esc(p.createdDate)}` : ''}
         </div>
 
-        <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+        <div class="dp-modal-desc">${esc(p.description || 'Açıklama belirtilmemiş.')}</div>
         <div id="dp-modal-extra"></div>
 
         ${SDS.qrcode ? `<div class="dp-qr-box dp-hide-xs">
-          <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
-          <div><b>Mobilde Aç (QR)</b><br/>Telefon kamerasıyla okutup ilanı doğrudan Dolap uygulamasında açabilirsin.</div>
+          <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 76)}</div>
+          <div><b style="color:#111827;">Mobil Uygulamada Aç</b><br/>QR kodu telefon kamerasıyla okutarak ilanı doğrudan uygulamada görüntüleyebilirsiniz.</div>
         </div>` : ''}
 
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
-          <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
-          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★' : '☆'}</button>
-          <button id="dp-m-share" class="dp-btn" title="Paylaş / Link Kopyala">📤</button>
+          <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-decoration:none;">Dolap'ta Aç ${ICONS.ext}</a>
+          <button id="dp-m-save" class="dp-btn ${isSaved ? 'dp-favs-active' : ''}" title="Favorilere Kaydet">${isSaved ? ICONS.bookmarkFill : ICONS.bookmark}</button>
+          <button id="dp-m-share" class="dp-btn" title="Paylaş veya Bağlantıyı Kopyala">${ICONS.share}</button>
         </div>
         ${modalIdx >= 0 && currentFiltered.length > 1 ? `
           <div class="dp-modal-item-nav">
-            <button class="dp-btn" data-mitem-nav="-1" ${modalIdx === 0 ? 'disabled' : ''}>← Önceki İlan</button>
+            <button class="dp-btn" data-mitem-nav="-1" ${modalIdx === 0 ? 'disabled' : ''}>← Önceki</button>
             <span>${modalIdx + 1} / ${currentFiltered.length}</span>
-            <button class="dp-btn" data-mitem-nav="1" ${modalIdx >= currentFiltered.length - 1 ? 'disabled' : ''}>Sonraki İlan →</button>
+            <button class="dp-btn" data-mitem-nav="1" ${modalIdx >= currentFiltered.length - 1 ? 'disabled' : ''}>Sonraki →</button>
           </div>
         ` : ''}
       </div>
@@ -1961,7 +1927,7 @@
     const d = p._detail;
 
     if (p._detailLoading && !d) {
-      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
+      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri yükleniyor...</div>`);
       return;
     }
     if (!d) {
@@ -1978,9 +1944,9 @@
     const parts = [];
     if (delivery || ctaText || p._hasApprovedBid) {
       parts.push(`<div class="dp-detail-pills">
-        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
-        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
-        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
+        ${ctaText ? `<span class="dp-pill dp-pill-dark">${esc(ctaText)}</span>` : ''}
+        ${delivery ? `<span class="dp-pill">${esc(delivery)}</span>` : ''}
+        ${p._hasApprovedBid ? `<span class="dp-pill">İndirimli Teklif Onaylamış</span>` : ''}
       </div>`);
     }
 
@@ -1992,19 +1958,19 @@
 
     if (badges.length) {
       parts.push(`<div class="dp-detail-pills">
-        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
+        ${badges.map(b => `<span class="dp-pill">${esc(b.name)}</span>`).join('')}
       </div>`);
     }
 
     if (feedbacks.length) {
       parts.push(`<details class="dp-feedback-box">
-        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
+        <summary>Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
         <div class="dp-feedback-list">
           ${feedbacks.slice(0, 8).map(fb => {
             const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
             const rating = fb.rate || fb.rating || '';
             const author = fb.memberName || fb.nickname || '';
-            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
+            return `<div class="dp-feedback-row">${rating ? `<b>${esc(rating)}/5</b> · ` : ''}${author ? `<span style="color:#6b7280;">@${esc(author)}:</span> ` : ''}${esc(text || '')}</div>`;
           }).join('')}
         </div>
       </details>`);
@@ -2055,6 +2021,8 @@
   }
 
   SDS.ui = {
+    ICONS,
+    setHTML,
     buildShell,
     render,
     updateFavsButton,
@@ -2137,7 +2105,7 @@
 
   const CURRENT_VERSION = window.__SDS_VERSION ||
     (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
-    '1.5.3';
+    '1.9.0';
   const verBadge = $('dp-ver-badge');
   if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
 
@@ -2147,11 +2115,11 @@
     detectedRemoteVersion = remoteVer;
     const btn = $('dp-update-btn');
     if (btn) {
-      btn.textContent = `🆕 v${remoteVer} Güncelle`;
+      btn.textContent = `v${remoteVer} Güncelle`;
       btn.style.display = 'inline-flex';
     }
-    if (!fab.textContent.includes('🆕')) {
-      fab.textContent = '🛍️ Fırsat Tarayıcı 🆕';
+    if (!fab.querySelector('.dp-fab-dot')) {
+      SDS.ui.setHTML(fab, `${SDS.ui.ICONS.radar}<span>Fırsat Tarayıcı</span><span class="dp-fab-dot"></span>`);
     }
   }
 
@@ -2402,7 +2370,8 @@
     } else {
       document.querySelectorAll(`[data-save="${id}"]`).forEach(btn => {
         btn.classList.toggle('saved', nowSaved);
-        btn.textContent = nowSaved ? '★' : '☆';
+        btn.classList.toggle('dp-favs-active', nowSaved && !btn.classList.contains('dp-save-btn'));
+        SDS.ui.setHTML(btn, nowSaved ? SDS.ui.ICONS.bookmarkFill : SDS.ui.ICONS.bookmark);
       });
     }
     if (state.modalItem?.id === id) SDS.ui.renderModal(state);
@@ -2519,9 +2488,9 @@
 
     if (isIOS) {
       const openPage = confirm(
-        `Yeni sürüm (v${detectedRemoteVersion}) mevcut! (Kurulu: v${CURRENT_VERSION})\n\n` +
+        `Yeni sürüm (v${detectedRemoteVersion}) mevcut. (Kurulu: v${CURRENT_VERSION})\n\n` +
         `iOS Safari'de güncellemek için:\n` +
-        `1) Adres çubuğundaki 🧩 / aA → Userscripts menüsünden ☁️↓ (bulut indirme) ikonuna dokunabilirsiniz,\n` +
+        `1) Adres çubuğundaki aA / Uzantılar menüsünden Userscripts'i açıp bulut indirme ikonuna dokunabilirsiniz,\n` +
         `2) Veya Tamam'a basarak Greasy Fork sayfasını açabilirsiniz.`
       );
       if (openPage) window.open(greasyUrl, '_blank', 'noopener');
@@ -2631,7 +2600,12 @@
 
   $('dp-view-btn').addEventListener('click', () => {
     state.viewMode = state.viewMode === 'grid' ? 'table' : 'grid';
-    $('dp-view-btn').textContent = state.viewMode === 'grid' ? '📋 Tablo' : '🗂️ Kart';
+    SDS.ui.setHTML(
+      $('dp-view-btn'),
+      state.viewMode === 'grid'
+        ? `${SDS.ui.ICONS.table}<span>Tablo</span>`
+        : `${SDS.ui.ICONS.grid}<span>Kart</span>`
+    );
     SDS.ui.render(state);
   });
 
@@ -2641,7 +2615,7 @@
       clearInterval(state.watchTimer);
       state.watchTimer = null;
       btn.classList.remove('dp-btn-active');
-      btn.textContent = '🔔 Alarm';
+      SDS.ui.setHTML(btn, `${SDS.ui.ICONS.bell}<span>Alarm</span>`);
       $('dp-progress').textContent = 'Canlı ilan alarmı durduruldu.';
       return;
     }
@@ -2652,7 +2626,7 @@
 
     syncApiInputs();
     btn.classList.add('dp-btn-active');
-    btn.textContent = '🔔 Alarm Açık';
+    SDS.ui.setHTML(btn, `${SDS.ui.ICONS.bell}<span>Alarm Açık</span>`);
     $('dp-progress').textContent = 'Canlı alarm aktif (60sn aralıkla kontrol ediliyor)...';
 
     state.watchTimer = setInterval(async () => {
@@ -2676,7 +2650,7 @@
           SDS.analyzer.computeDealScores(state.items);
           SDS.ui.updateDynamicFacets(state);
           SDS.ui.render(state, { preserveScroll: true });
-          $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
+          $('dp-progress').textContent = `${newCount} yeni ilan eklendi.`;
           if ('Notification' in window && Notification.permission === 'granted') {
             new Notification(`${newCount} yeni ilan bulundu!`, {
               body: newlyAdded[0]?.title || 'Yeni ilanlar listeye eklendi.'
@@ -2896,15 +2870,15 @@
   }
 
   $('dp-modal-bg').addEventListener('click', (e) => {
-    if (e.target.id === 'dp-modal-bg' || e.target.id === 'dp-m-close' || e.target.closest('[data-mclose]')) {
+    if (e.target.id === 'dp-modal-bg' || e.target.closest('#dp-m-close') || e.target.closest('[data-mclose]')) {
       SDS.ui.closeModal(state);
       return;
     }
-    if (e.target.id === 'dp-m-save' && state.modalItem) {
+    if (e.target.closest('#dp-m-save') && state.modalItem) {
       toggleSave(state.modalItem.id);
       return;
     }
-    if (e.target.id === 'dp-m-share' && state.modalItem) {
+    if (e.target.closest('#dp-m-share') && state.modalItem) {
       const p = state.modalItem;
       if (navigator.share) {
         navigator.share({ title: p.title, url: p._url }).catch(() => {});
@@ -2912,8 +2886,8 @@
         navigator.clipboard.writeText(p._url).then(() => {
           const btn = $('dp-m-share');
           if (btn) {
-            btn.textContent = '✓';
-            setTimeout(() => { if ($('dp-m-share')) $('dp-m-share').textContent = '📤'; }, 1500);
+            SDS.ui.setHTML(btn, SDS.ui.ICONS.check);
+            setTimeout(() => { if ($('dp-m-share')) SDS.ui.setHTML($('dp-m-share'), SDS.ui.ICONS.share); }, 1500);
           }
         }).catch(() => {});
       }
@@ -2948,7 +2922,7 @@
   });
 
   $('dp-lightbox').addEventListener('click', (e) => {
-    if (e.target.id === 'dp-lb-close' || e.target.id === 'dp-lb-stage' || e.target.id === 'dp-lightbox') {
+    if (e.target.closest('#dp-lb-close') || e.target.id === 'dp-lb-stage' || e.target.id === 'dp-lightbox') {
       SDS.ui.closeLightbox(state);
       return;
     }

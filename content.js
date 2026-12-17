@@ -63,7 +63,7 @@
 
   const CURRENT_VERSION = window.__SDS_VERSION ||
     (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
-    '1.5.3';
+    '1.9.0';
   const verBadge = $('dp-ver-badge');
   if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
 
@@ -73,11 +73,11 @@
     detectedRemoteVersion = remoteVer;
     const btn = $('dp-update-btn');
     if (btn) {
-      btn.textContent = `🆕 v${remoteVer} Güncelle`;
+      btn.textContent = `v${remoteVer} Güncelle`;
       btn.style.display = 'inline-flex';
     }
-    if (!fab.textContent.includes('🆕')) {
-      fab.textContent = '🛍️ Fırsat Tarayıcı 🆕';
+    if (!fab.querySelector('.dp-fab-dot')) {
+      SDS.ui.setHTML(fab, `${SDS.ui.ICONS.radar}<span>Fırsat Tarayıcı</span><span class="dp-fab-dot"></span>`);
     }
   }
 
@@ -328,7 +328,8 @@
     } else {
       document.querySelectorAll(`[data-save="${id}"]`).forEach(btn => {
         btn.classList.toggle('saved', nowSaved);
-        btn.textContent = nowSaved ? '★' : '☆';
+        btn.classList.toggle('dp-favs-active', nowSaved && !btn.classList.contains('dp-save-btn'));
+        SDS.ui.setHTML(btn, nowSaved ? SDS.ui.ICONS.bookmarkFill : SDS.ui.ICONS.bookmark);
       });
     }
     if (state.modalItem?.id === id) SDS.ui.renderModal(state);
@@ -445,9 +446,9 @@
 
     if (isIOS) {
       const openPage = confirm(
-        `Yeni sürüm (v${detectedRemoteVersion}) mevcut! (Kurulu: v${CURRENT_VERSION})\n\n` +
+        `Yeni sürüm (v${detectedRemoteVersion}) mevcut. (Kurulu: v${CURRENT_VERSION})\n\n` +
         `iOS Safari'de güncellemek için:\n` +
-        `1) Adres çubuğundaki 🧩 / aA → Userscripts menüsünden ☁️↓ (bulut indirme) ikonuna dokunabilirsiniz,\n` +
+        `1) Adres çubuğundaki aA / Uzantılar menüsünden Userscripts'i açıp bulut indirme ikonuna dokunabilirsiniz,\n` +
         `2) Veya Tamam'a basarak Greasy Fork sayfasını açabilirsiniz.`
       );
       if (openPage) window.open(greasyUrl, '_blank', 'noopener');
@@ -557,7 +558,12 @@
 
   $('dp-view-btn').addEventListener('click', () => {
     state.viewMode = state.viewMode === 'grid' ? 'table' : 'grid';
-    $('dp-view-btn').textContent = state.viewMode === 'grid' ? '📋 Tablo' : '🗂️ Kart';
+    SDS.ui.setHTML(
+      $('dp-view-btn'),
+      state.viewMode === 'grid'
+        ? `${SDS.ui.ICONS.table}<span>Tablo</span>`
+        : `${SDS.ui.ICONS.grid}<span>Kart</span>`
+    );
     SDS.ui.render(state);
   });
 
@@ -567,7 +573,7 @@
       clearInterval(state.watchTimer);
       state.watchTimer = null;
       btn.classList.remove('dp-btn-active');
-      btn.textContent = '🔔 Alarm';
+      SDS.ui.setHTML(btn, `${SDS.ui.ICONS.bell}<span>Alarm</span>`);
       $('dp-progress').textContent = 'Canlı ilan alarmı durduruldu.';
       return;
     }
@@ -578,7 +584,7 @@
 
     syncApiInputs();
     btn.classList.add('dp-btn-active');
-    btn.textContent = '🔔 Alarm Açık';
+    SDS.ui.setHTML(btn, `${SDS.ui.ICONS.bell}<span>Alarm Açık</span>`);
     $('dp-progress').textContent = 'Canlı alarm aktif (60sn aralıkla kontrol ediliyor)...';
 
     state.watchTimer = setInterval(async () => {
@@ -602,7 +608,7 @@
           SDS.analyzer.computeDealScores(state.items);
           SDS.ui.updateDynamicFacets(state);
           SDS.ui.render(state, { preserveScroll: true });
-          $('dp-progress').textContent = `🔔 ${newCount} yeni ilan bulundu!`;
+          $('dp-progress').textContent = `${newCount} yeni ilan eklendi.`;
           if ('Notification' in window && Notification.permission === 'granted') {
             new Notification(`${newCount} yeni ilan bulundu!`, {
               body: newlyAdded[0]?.title || 'Yeni ilanlar listeye eklendi.'
@@ -822,15 +828,15 @@
   }
 
   $('dp-modal-bg').addEventListener('click', (e) => {
-    if (e.target.id === 'dp-modal-bg' || e.target.id === 'dp-m-close' || e.target.closest('[data-mclose]')) {
+    if (e.target.id === 'dp-modal-bg' || e.target.closest('#dp-m-close') || e.target.closest('[data-mclose]')) {
       SDS.ui.closeModal(state);
       return;
     }
-    if (e.target.id === 'dp-m-save' && state.modalItem) {
+    if (e.target.closest('#dp-m-save') && state.modalItem) {
       toggleSave(state.modalItem.id);
       return;
     }
-    if (e.target.id === 'dp-m-share' && state.modalItem) {
+    if (e.target.closest('#dp-m-share') && state.modalItem) {
       const p = state.modalItem;
       if (navigator.share) {
         navigator.share({ title: p.title, url: p._url }).catch(() => {});
@@ -838,8 +844,8 @@
         navigator.clipboard.writeText(p._url).then(() => {
           const btn = $('dp-m-share');
           if (btn) {
-            btn.textContent = '✓';
-            setTimeout(() => { if ($('dp-m-share')) $('dp-m-share').textContent = '📤'; }, 1500);
+            SDS.ui.setHTML(btn, SDS.ui.ICONS.check);
+            setTimeout(() => { if ($('dp-m-share')) SDS.ui.setHTML($('dp-m-share'), SDS.ui.ICONS.share); }, 1500);
           }
         }).catch(() => {});
       }
@@ -874,7 +880,7 @@
   });
 
   $('dp-lightbox').addEventListener('click', (e) => {
-    if (e.target.id === 'dp-lb-close' || e.target.id === 'dp-lb-stage' || e.target.id === 'dp-lightbox') {
+    if (e.target.closest('#dp-lb-close') || e.target.id === 'dp-lb-stage' || e.target.id === 'dp-lightbox') {
       SDS.ui.closeLightbox(state);
       return;
     }
