@@ -47,6 +47,8 @@
       hideDefected: false,
       hideSuspicious: false,
       hideInactive: false,
+      onlyTrustedSeller: false,
+      onlyVerifiedOrVideo: false,
       onlySaved: false,
       brand: '',
       color: '',
@@ -396,6 +398,8 @@
     state.local.hideDefected = $('dp-f-nodefect').checked;
     state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
     state.local.hideInactive = $('dp-f-noinactive').checked;
+    state.local.onlyTrustedSeller = $('dp-f-trusted').checked;
+    state.local.onlyVerifiedOrVideo = $('dp-f-verified').checked;
     state.local.onlySaved = $('dp-f-saved').checked;
     state.local.brand = $('dp-f-brand').value;
     state.local.color = $('dp-f-color').value;
@@ -611,15 +615,54 @@
     }, 60000);
   });
 
+  let acTimer = null;
+  $('dp-q').addEventListener('input', () => {
+    clearTimeout(acTimer);
+    const val = $('dp-q').value.trim();
+    if (val.length < 2) {
+      SDS.ui.renderAutocomplete([]);
+      return;
+    }
+    acTimer = setTimeout(async () => {
+      try {
+        const list = await SDS.api.fetchAutocomplete(val);
+        if ($('dp-q').value.trim() === val) {
+          SDS.ui.renderAutocomplete(list);
+        }
+      } catch (_) {
+        SDS.ui.renderAutocomplete([]);
+      }
+    }, 220);
+  });
+
+  $('dp-ac-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ac]');
+    if (!btn) return;
+    $('dp-q').value = btn.dataset.ac;
+    SDS.ui.renderAutocomplete([]);
+    syncApiInputs();
+    loadPages(3, true);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.dp-search-wrap')) {
+      SDS.ui.renderAutocomplete([]);
+    }
+  });
+
   $('dp-q').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { syncApiInputs(); loadPages(3, true); }
+    if (e.key === 'Enter') {
+      SDS.ui.renderAutocomplete([]);
+      syncApiInputs();
+      loadPages(3, true);
+    }
   });
 
   [
     'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
     'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
-    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
-    'dp-kw', 'dp-ex', 'dp-local-sort'
+    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-trusted', 'dp-f-verified', 'dp-f-saved',
+    'dp-f-brand', 'dp-f-color', 'dp-f-size', 'dp-kw', 'dp-ex', 'dp-local-sort'
   ].forEach(id => {
     $(id).addEventListener('input', syncLocalInputs);
     $(id).addEventListener('change', syncLocalInputs);
@@ -627,7 +670,7 @@
 
   $('dp-reset-local').addEventListener('click', () => {
     $('dp-mindisc').value = 0;
-    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved']
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-trusted', 'dp-f-verified', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
     ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
     $('dp-kw').value = '';
@@ -682,6 +725,8 @@
     $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
     $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
     $('dp-f-noinactive').checked = Boolean(state.local.hideInactive);
+    $('dp-f-trusted').checked = Boolean(state.local.onlyTrustedSeller);
+    $('dp-f-verified').checked = Boolean(state.local.onlyVerifiedOrVideo);
     $('dp-f-saved').checked = Boolean(state.local.onlySaved);
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
@@ -725,6 +770,25 @@
     }
   });
 
+  async function openProductModal(id) {
+    SDS.ui.openModal(state, id);
+    const item = state.modalItem;
+    if (!item || item._detail || item._detailLoading) return;
+    item._detailLoading = true;
+    SDS.ui.renderModalExtra(item);
+    try {
+      const detail = await SDS.api.fetchProductDetail(item.id);
+      item._detail = detail;
+    } catch (_) {
+      // Ignore transient detail fetch failures; base modal remains usable
+    } finally {
+      item._detailLoading = false;
+      if (state.modalItem?.id === item.id) {
+        SDS.ui.renderModalExtra(item);
+      }
+    }
+  }
+
   $('dp-grid').addEventListener('click', (e) => {
     const blockBtn = e.target.closest('[data-block]');
     if (blockBtn) {
@@ -744,7 +808,7 @@
     }
     const openEl = e.target.closest('[data-open]');
     if (openEl) {
-      SDS.ui.openModal(state, Number(openEl.dataset.open));
+      openProductModal(Number(openEl.dataset.open));
     }
   });
 
@@ -787,7 +851,7 @@
       const idx = list.findIndex(x => x.id === state.modalItem.id);
       const next = list[idx + Number(itemNavBtn.dataset.mitemNav)];
       if (next) {
-        SDS.ui.openModal(state, next.id);
+        openProductModal(next.id);
         $('dp-modal').scrollTop = 0;
       }
       return;

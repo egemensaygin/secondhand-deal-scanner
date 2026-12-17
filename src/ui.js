@@ -75,7 +75,10 @@
         </div>
         <div class="dp-topbar-collapsible">
           <div class="dp-search-row">
-            <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+            <div class="dp-search-wrap">
+              <input id="dp-q" class="dp-input dp-search" type="search" autocomplete="off" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+              <div id="dp-ac-list" class="dp-ac-list"></div>
+            </div>
             <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
           </div>
           <div class="dp-topbar-actions">
@@ -157,7 +160,9 @@
             <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif Satıcıları Gizle (1+ Ay)</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif / Tatildeki Satıcıları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-trusted" /> <span>🏅 Hızlı Kargo / Süper Satıcı</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-verified" /> <span>🎥 Videolu veya Orijinal</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
           </div>
 
@@ -255,6 +260,9 @@
     if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
       badges.push(`<span class="dp-badge dp-b-pricedrop">📉 Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
     }
+    if (p._isOriginal) badges.push(`<span class="dp-badge dp-b-orig">✓ Orijinal</span>`);
+    if (p._hasVideo) badges.push(`<span class="dp-badge dp-b-video">🎥 Video</span>`);
+    if (p._isVacation) badges.push(`<span class="dp-badge dp-b-vac">🏖️ Tatilde</span>`);
     if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
     if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
     if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
@@ -289,7 +297,7 @@
           </div>
           <div class="dp-seller-row">
             <span>
-              @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p._isSuperSeller ? '<span title="Süper Satıcı">🏅</span> ' : ''}${p._hasFastShip ? '<span title="Ort. 24 Saatte Kargolar">⚡</span> ' : ''}@${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
               ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}" title="Satıcı son aktiflik">• ${esc(p._lastActive)}</span>` : ''}
               ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
             </span>
@@ -413,6 +421,8 @@
       (f.hideDefected ? 1 : 0) +
       (f.hideSuspicious ? 1 : 0) +
       (f.hideInactive ? 1 : 0) +
+      (f.onlyTrustedSeller ? 1 : 0) +
+      (f.onlyVerifiedOrVideo ? 1 : 0) +
       (f.brand ? 1 : 0) +
       (f.color ? 1 : 0) +
       (f.size ? 1 : 0) +
@@ -547,7 +557,89 @@
     if (!state.modalItem) return;
     state.lightboxZoomed = false;
     $('dp-lightbox')?.classList.add('open');
+    renderModalExtra(p);
     renderLightbox(state);
+  }
+
+  function renderModalExtra(p) {
+    const container = $('dp-modal-extra');
+    if (!container || !p) return;
+    const { esc } = SDS.analyzer;
+    const d = p._detail;
+
+    if (p._detailLoading && !d) {
+      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
+      return;
+    }
+    if (!d) {
+      container.replaceChildren();
+      return;
+    }
+
+    const attrs = Array.isArray(d.categoryAttributes) ? d.categoryAttributes.filter(a => a?.name && a?.value) : [];
+    const badges = Array.isArray(d.sellerBadges) ? d.sellerBadges : (Array.isArray(p.sellerBadges) ? p.sellerBadges : []);
+    const feedbacks = Array.isArray(d.owner?.feedback?.sellerFeedbacks) ? d.owner.feedback.sellerFeedbacks : [];
+    const delivery = d.shipmentDeliveryDate || '';
+    const ctaText = d.ctaSubInfo?.text || '';
+
+    const parts = [];
+    if (delivery || ctaText || p._hasApprovedBid) {
+      parts.push(`<div class="dp-detail-pills">
+        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
+        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
+        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
+      </div>`);
+    }
+
+    if (attrs.length) {
+      parts.push(`<div class="dp-attr-grid">
+        ${attrs.map(a => `<div class="dp-attr-item"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}
+      </div>`);
+    }
+
+    if (badges.length) {
+      parts.push(`<div class="dp-detail-pills">
+        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
+      </div>`);
+    }
+
+    if (feedbacks.length) {
+      parts.push(`<details class="dp-feedback-box">
+        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
+        <div class="dp-feedback-list">
+          ${feedbacks.slice(0, 8).map(fb => {
+            const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
+            const rating = fb.rate || fb.rating || '';
+            const author = fb.memberName || fb.nickname || '';
+            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
+          }).join('')}
+        </div>
+      </details>`);
+    }
+
+    setHTML(container, parts.join(''));
+  }
+
+  function renderAutocomplete(suggestions) {
+    const list = $('dp-ac-list');
+    if (!list) return;
+    if (!Array.isArray(suggestions) || !suggestions.length) {
+      list.classList.remove('open');
+      list.replaceChildren();
+      return;
+    }
+    const { esc } = SDS.analyzer;
+    const typeLabels = { BRAND: 'Marka', BRAND_AND_CATEGORY: 'Kategori', MEMBER: 'Satıcı' };
+    setHTML(list, suggestions.slice(0, 8).map(s => {
+      const val = s.keyword || s.title || s.name || s.nickname || '';
+      const label = s.title || s.keyword || s.name || s.nickname || '';
+      const sub = s.subText || typeLabels[s.type] || '';
+      return `<button type="button" class="dp-ac-item" data-ac="${esc(val)}">
+        <span>${esc(label)}</span>
+        ${sub ? `<small>${esc(sub)}</small>` : ''}
+      </button>`;
+    }).join(''));
+    list.classList.add('open');
   }
 
   function closeLightbox(state) {
@@ -616,6 +708,7 @@
         </div>
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+        <div id="dp-modal-extra"></div>
 
         ${SDS.qrcode ? `<div class="dp-qr-box dp-hide-xs">
           <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
@@ -636,7 +729,89 @@
         ` : ''}
       </div>
     `);
+    renderModalExtra(p);
     renderLightbox(state);
+  }
+
+  function renderModalExtra(p) {
+    const container = $('dp-modal-extra');
+    if (!container || !p) return;
+    const { esc } = SDS.analyzer;
+    const d = p._detail;
+
+    if (p._detailLoading && !d) {
+      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
+      return;
+    }
+    if (!d) {
+      container.replaceChildren();
+      return;
+    }
+
+    const attrs = Array.isArray(d.categoryAttributes) ? d.categoryAttributes.filter(a => a?.name && a?.value) : [];
+    const badges = Array.isArray(d.sellerBadges) ? d.sellerBadges : (Array.isArray(p.sellerBadges) ? p.sellerBadges : []);
+    const feedbacks = Array.isArray(d.owner?.feedback?.sellerFeedbacks) ? d.owner.feedback.sellerFeedbacks : [];
+    const delivery = d.shipmentDeliveryDate || '';
+    const ctaText = d.ctaSubInfo?.text || '';
+
+    const parts = [];
+    if (delivery || ctaText || p._hasApprovedBid) {
+      parts.push(`<div class="dp-detail-pills">
+        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
+        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
+        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
+      </div>`);
+    }
+
+    if (attrs.length) {
+      parts.push(`<div class="dp-attr-grid">
+        ${attrs.map(a => `<div class="dp-attr-item"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}
+      </div>`);
+    }
+
+    if (badges.length) {
+      parts.push(`<div class="dp-detail-pills">
+        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
+      </div>`);
+    }
+
+    if (feedbacks.length) {
+      parts.push(`<details class="dp-feedback-box">
+        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
+        <div class="dp-feedback-list">
+          ${feedbacks.slice(0, 8).map(fb => {
+            const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
+            const rating = fb.rate || fb.rating || '';
+            const author = fb.memberName || fb.nickname || '';
+            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
+          }).join('')}
+        </div>
+      </details>`);
+    }
+
+    setHTML(container, parts.join(''));
+  }
+
+  function renderAutocomplete(suggestions) {
+    const list = $('dp-ac-list');
+    if (!list) return;
+    if (!Array.isArray(suggestions) || !suggestions.length) {
+      list.classList.remove('open');
+      list.replaceChildren();
+      return;
+    }
+    const { esc } = SDS.analyzer;
+    const typeLabels = { BRAND: 'Marka', BRAND_AND_CATEGORY: 'Kategori', MEMBER: 'Satıcı' };
+    setHTML(list, suggestions.slice(0, 8).map(s => {
+      const val = s.keyword || s.title || s.name || s.nickname || '';
+      const label = s.title || s.keyword || s.name || s.nickname || '';
+      const sub = s.subText || typeLabels[s.type] || '';
+      return `<button type="button" class="dp-ac-item" data-ac="${esc(val)}">
+        <span>${esc(label)}</span>
+        ${sub ? `<small>${esc(sub)}</small>` : ''}
+      </button>`;
+    }).join(''));
+    list.classList.add('open');
   }
 
   function openModal(state, id) {
@@ -667,6 +842,8 @@
     getModalImages,
     openModal,
     renderModal,
+    renderModalExtra,
+    renderAutocomplete,
     closeModal,
     openLightbox,
     renderLightbox,

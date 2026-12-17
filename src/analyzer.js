@@ -83,6 +83,8 @@
 
     const lastActive = p.owner?.lastActiveDate || '';
     const colors = extractColorNames(p);
+    const sellerBadges = Array.isArray(p.sellerBadges) ? p.sellerBadges : [];
+    const hasFastShip = sellerBadges.some(b => /24|h[ıi]zl[ıi]|ORDER_TO_CARGO/i.test(`${b?.name || ''} ${b?.type || ''}`));
 
     return {
       ...p,
@@ -94,6 +96,12 @@
       _isMultiBuy: isMultiBuy,
       _isSuspicious: isSuspicious,
       _isInactiveSeller: isInactiveSellerText(lastActive),
+      _isVacation: Boolean(p.owner?.vacationMode),
+      _isSuperSeller: Boolean(p.isSuperSeller),
+      _hasVideo: Boolean(p.hasVideo),
+      _isOriginal: Boolean(p.originalityVerified),
+      _hasFastShip: hasFastShip,
+      _hasApprovedBid: Boolean(p.hasApprovedBid),
       _lastActive: lastActive,
       _colors: colors,
       _dealScore: 0,
@@ -183,7 +191,9 @@
       if (f.hideBoosted && p.isBoosted) return false;
       if (f.hideDefected && p.defected) return false;
       if (f.hideSuspicious && p._isSuspicious) return false;
-      if (f.hideInactive && p._isInactiveSeller) return false;
+      if (f.hideInactive && (p._isInactiveSeller || p._isVacation)) return false;
+      if (f.onlyTrustedSeller && !p._isSuperSeller && !p._hasFastShip) return false;
+      if (f.onlyVerifiedOrVideo && !p._hasVideo && !p._isOriginal) return false;
       if (f.onlySaved && !savedMap.has(p.id)) return false;
       if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
       if (f.color) {

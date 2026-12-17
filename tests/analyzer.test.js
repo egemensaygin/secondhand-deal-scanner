@@ -119,3 +119,41 @@ test('enrichProduct extracts colours array and detects inactive sellers', () => 
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0].id, 22);
 });
+
+test('enrichProduct and filters handle vacation, superSeller, fastShip, video, and originality', () => {
+  const vac = analyzer.enrichProduct({
+    id: 31,
+    title: 'Tatilde Ürün',
+    price: 500,
+    owner: { nickname: 'tatilci', vacationMode: true, lastActiveDate: '1 saat önce' }
+  });
+  const pro = analyzer.enrichProduct({
+    id: 32,
+    title: 'Süper Orijinal',
+    price: 1200,
+    isSuperSeller: true,
+    hasVideo: true,
+    originalityVerified: true,
+    sellerBadges: [{ name: 'Ort. 24 Saatte Kargolar', type: 'ORDER_TO_CARGO' }],
+    owner: { nickname: 'pro', vacationMode: false, lastActiveDate: '2 dakika önce' }
+  });
+
+  assert.equal(vac._isVacation, true);
+  assert.equal(pro._isSuperSeller, true);
+  assert.equal(pro._hasFastShip, true);
+  assert.equal(pro._hasVideo, true);
+  assert.equal(pro._isOriginal, true);
+
+  const out = analyzer.filterAndSortItems([vac, pro], {
+    minDiscount: 0,
+    hideInactive: true,
+    onlyTrustedSeller: true,
+    onlyVerifiedOrVideo: true,
+    keyword: '',
+    exclude: '',
+    sort: 'API'
+  }, new Map(), new Set());
+
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, 32);
+});

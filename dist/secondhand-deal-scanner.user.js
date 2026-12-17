@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      1.7.0
+// @version      1.8.0
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   window.__SDS_USERSCRIPT = true;
-  window.__SDS_VERSION = '1.7.0';
+  window.__SDS_VERSION = '1.8.0';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
@@ -112,6 +112,9 @@
 .dp-b-deal { background: #0284c7; color: #fff; }
 .dp-b-suspicious { background: #ea580c; color: #fff; }
 .dp-b-pricedrop { background: #16a34a; color: #fff; }
+.dp-b-orig { background: #0f766e; color: #fff; }
+.dp-b-video { background: #4f46e5; color: #fff; }
+.dp-b-vac { background: #64748b; color: #fff; }
 
 .dp-block-btn {
   background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 11px;
@@ -274,6 +277,46 @@
   padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; font-weight: 600;
 }
 .dp-modal-item-nav .dp-btn { padding: 6px 10px; font-size: 12px; }
+
+/* Autocomplete Dropdown */
+.dp-search-wrap { position: relative; flex: 1; min-width: 220px; display: flex; }
+.dp-search-wrap .dp-search { width: 100%; min-width: 0; }
+.dp-ac-list {
+  display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(15,23,42,.15); z-index: 60; max-height: 260px; overflow-y: auto;
+}
+.dp-ac-list.open { display: block; }
+.dp-ac-item {
+  width: 100%; border: none; background: transparent; padding: 9px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 13px; color: #0f172a; cursor: pointer; text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+}
+.dp-ac-item:last-child { border-bottom: none; }
+.dp-ac-item:hover { background: #f0fdf4; color: #0a8560; }
+.dp-ac-item small { font-size: 11px; color: #64748b; background: #f1f5f9; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+
+/* Modal Product Attributes & Seller Feedback */
+.dp-detail-loading { font-size: 12px; color: #64748b; padding: 6px 0; }
+.dp-detail-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-size: 11.5px; }
+.dp-attr-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  margin-bottom: 8px;
+}
+.dp-attr-item {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px;
+  display: flex; flex-direction: column; gap: 1px; font-size: 11.5px;
+}
+.dp-attr-item span { color: #64748b; font-size: 10.5px; }
+.dp-attr-item b { color: #0f172a; font-weight: 600; }
+.dp-feedback-box {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px;
+  font-size: 12px; color: #334155;
+}
+.dp-feedback-box summary { cursor: pointer; font-weight: 700; color: #0f172a; user-select: none; }
+.dp-feedback-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+.dp-feedback-row { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 8px; font-size: 11.5px; line-height: 1.4; }
 .dp-update-btn {
   background: #0284c7; border-color: #0284c7; color: #fff;
   font-size: 12px; padding: 6px 10px; border-radius: 999px;
@@ -338,6 +381,7 @@
     gap: 5px;
     width: 100%;
   }
+  .dp-search-wrap { flex: 1 1 auto; min-width: 0; }
   .dp-search {
     flex: 1 1 auto;
     min-width: 0;
@@ -729,6 +773,8 @@
 
     const lastActive = p.owner?.lastActiveDate || '';
     const colors = extractColorNames(p);
+    const sellerBadges = Array.isArray(p.sellerBadges) ? p.sellerBadges : [];
+    const hasFastShip = sellerBadges.some(b => /24|h[ıi]zl[ıi]|ORDER_TO_CARGO/i.test(`${b?.name || ''} ${b?.type || ''}`));
 
     return {
       ...p,
@@ -740,6 +786,12 @@
       _isMultiBuy: isMultiBuy,
       _isSuspicious: isSuspicious,
       _isInactiveSeller: isInactiveSellerText(lastActive),
+      _isVacation: Boolean(p.owner?.vacationMode),
+      _isSuperSeller: Boolean(p.isSuperSeller),
+      _hasVideo: Boolean(p.hasVideo),
+      _isOriginal: Boolean(p.originalityVerified),
+      _hasFastShip: hasFastShip,
+      _hasApprovedBid: Boolean(p.hasApprovedBid),
       _lastActive: lastActive,
       _colors: colors,
       _dealScore: 0,
@@ -829,7 +881,9 @@
       if (f.hideBoosted && p.isBoosted) return false;
       if (f.hideDefected && p.defected) return false;
       if (f.hideSuspicious && p._isSuspicious) return false;
-      if (f.hideInactive && p._isInactiveSeller) return false;
+      if (f.hideInactive && (p._isInactiveSeller || p._isVacation)) return false;
+      if (f.onlyTrustedSeller && !p._isSuperSeller && !p._hasFastShip) return false;
+      if (f.onlyVerifiedOrVideo && !p._hasVideo && !p._isOriginal) return false;
       if (f.onlySaved && !savedMap.has(p.id)) return false;
       if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
       if (f.color) {
@@ -931,9 +985,38 @@
     }
   }
 
+  const detailCache = new Map();
+
+  async function fetchProductDetail(id) {
+    const key = String(id);
+    if (detailCache.has(key)) return detailCache.get(key);
+    const res = await fetch(`/api/dolap/product/${encodeURIComponent(key)}`, {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    detailCache.set(key, data);
+    return data;
+  }
+
+  async function fetchAutocomplete(keyword) {
+    const kw = String(keyword || '').trim();
+    if (kw.length < 2) return [];
+    const res = await fetch(`/api/dolap/autocomplete?keyword=${encodeURIComponent(kw)}`, {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.suggestions) ? data.suggestions : [];
+  }
+
   SDS.api = {
     sleep,
-    fetchPage
+    fetchPage,
+    fetchProductDetail,
+    fetchAutocomplete
   };
 })();
 
@@ -1213,7 +1296,10 @@
         </div>
         <div class="dp-topbar-collapsible">
           <div class="dp-search-row">
-            <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+            <div class="dp-search-wrap">
+              <input id="dp-q" class="dp-input dp-search" type="search" autocomplete="off" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+              <div id="dp-ac-list" class="dp-ac-list"></div>
+            </div>
             <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
           </div>
           <div class="dp-topbar-actions">
@@ -1295,7 +1381,9 @@
             <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
-            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif Satıcıları Gizle (1+ Ay)</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif / Tatildeki Satıcıları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-trusted" /> <span>🏅 Hızlı Kargo / Süper Satıcı</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-verified" /> <span>🎥 Videolu veya Orijinal</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
           </div>
 
@@ -1393,6 +1481,9 @@
     if (p._priceDroppedFrom && p._priceDroppedFrom > p._finalPrice) {
       badges.push(`<span class="dp-badge dp-b-pricedrop">📉 Düştü (${formatTL(p._priceDroppedFrom)})</span>`);
     }
+    if (p._isOriginal) badges.push(`<span class="dp-badge dp-b-orig">✓ Orijinal</span>`);
+    if (p._hasVideo) badges.push(`<span class="dp-badge dp-b-video">🎥 Video</span>`);
+    if (p._isVacation) badges.push(`<span class="dp-badge dp-b-vac">🏖️ Tatilde</span>`);
     if (p._isSuspicious) badges.push(`<span class="dp-badge dp-b-suspicious">⚠️ Şüpheli/İletişim</span>`);
     if (p.isFlashSale) badges.push(`<span class="dp-badge dp-b-flash">⚡ Flash</span>`);
     if (p.hasCoupon) badges.push(`<span class="dp-badge dp-b-coupon">Kupon</span>`);
@@ -1427,7 +1518,7 @@
           </div>
           <div class="dp-seller-row">
             <span>
-              @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p._isSuperSeller ? '<span title="Süper Satıcı">🏅</span> ' : ''}${p._hasFastShip ? '<span title="Ort. 24 Saatte Kargolar">⚡</span> ' : ''}@${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
               ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}" title="Satıcı son aktiflik">• ${esc(p._lastActive)}</span>` : ''}
               ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
             </span>
@@ -1551,6 +1642,8 @@
       (f.hideDefected ? 1 : 0) +
       (f.hideSuspicious ? 1 : 0) +
       (f.hideInactive ? 1 : 0) +
+      (f.onlyTrustedSeller ? 1 : 0) +
+      (f.onlyVerifiedOrVideo ? 1 : 0) +
       (f.brand ? 1 : 0) +
       (f.color ? 1 : 0) +
       (f.size ? 1 : 0) +
@@ -1685,7 +1778,89 @@
     if (!state.modalItem) return;
     state.lightboxZoomed = false;
     $('dp-lightbox')?.classList.add('open');
+    renderModalExtra(p);
     renderLightbox(state);
+  }
+
+  function renderModalExtra(p) {
+    const container = $('dp-modal-extra');
+    if (!container || !p) return;
+    const { esc } = SDS.analyzer;
+    const d = p._detail;
+
+    if (p._detailLoading && !d) {
+      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
+      return;
+    }
+    if (!d) {
+      container.replaceChildren();
+      return;
+    }
+
+    const attrs = Array.isArray(d.categoryAttributes) ? d.categoryAttributes.filter(a => a?.name && a?.value) : [];
+    const badges = Array.isArray(d.sellerBadges) ? d.sellerBadges : (Array.isArray(p.sellerBadges) ? p.sellerBadges : []);
+    const feedbacks = Array.isArray(d.owner?.feedback?.sellerFeedbacks) ? d.owner.feedback.sellerFeedbacks : [];
+    const delivery = d.shipmentDeliveryDate || '';
+    const ctaText = d.ctaSubInfo?.text || '';
+
+    const parts = [];
+    if (delivery || ctaText || p._hasApprovedBid) {
+      parts.push(`<div class="dp-detail-pills">
+        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
+        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
+        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
+      </div>`);
+    }
+
+    if (attrs.length) {
+      parts.push(`<div class="dp-attr-grid">
+        ${attrs.map(a => `<div class="dp-attr-item"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}
+      </div>`);
+    }
+
+    if (badges.length) {
+      parts.push(`<div class="dp-detail-pills">
+        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
+      </div>`);
+    }
+
+    if (feedbacks.length) {
+      parts.push(`<details class="dp-feedback-box">
+        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
+        <div class="dp-feedback-list">
+          ${feedbacks.slice(0, 8).map(fb => {
+            const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
+            const rating = fb.rate || fb.rating || '';
+            const author = fb.memberName || fb.nickname || '';
+            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
+          }).join('')}
+        </div>
+      </details>`);
+    }
+
+    setHTML(container, parts.join(''));
+  }
+
+  function renderAutocomplete(suggestions) {
+    const list = $('dp-ac-list');
+    if (!list) return;
+    if (!Array.isArray(suggestions) || !suggestions.length) {
+      list.classList.remove('open');
+      list.replaceChildren();
+      return;
+    }
+    const { esc } = SDS.analyzer;
+    const typeLabels = { BRAND: 'Marka', BRAND_AND_CATEGORY: 'Kategori', MEMBER: 'Satıcı' };
+    setHTML(list, suggestions.slice(0, 8).map(s => {
+      const val = s.keyword || s.title || s.name || s.nickname || '';
+      const label = s.title || s.keyword || s.name || s.nickname || '';
+      const sub = s.subText || typeLabels[s.type] || '';
+      return `<button type="button" class="dp-ac-item" data-ac="${esc(val)}">
+        <span>${esc(label)}</span>
+        ${sub ? `<small>${esc(sub)}</small>` : ''}
+      </button>`;
+    }).join(''));
+    list.classList.add('open');
   }
 
   function closeLightbox(state) {
@@ -1754,6 +1929,7 @@
         </div>
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
+        <div id="dp-modal-extra"></div>
 
         ${SDS.qrcode ? `<div class="dp-qr-box dp-hide-xs">
           <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
@@ -1774,7 +1950,89 @@
         ` : ''}
       </div>
     `);
+    renderModalExtra(p);
     renderLightbox(state);
+  }
+
+  function renderModalExtra(p) {
+    const container = $('dp-modal-extra');
+    if (!container || !p) return;
+    const { esc } = SDS.analyzer;
+    const d = p._detail;
+
+    if (p._detailLoading && !d) {
+      setHTML(container, `<div class="dp-detail-loading">Ürün özellikleri ve satıcı değerlendirmeleri yükleniyor...</div>`);
+      return;
+    }
+    if (!d) {
+      container.replaceChildren();
+      return;
+    }
+
+    const attrs = Array.isArray(d.categoryAttributes) ? d.categoryAttributes.filter(a => a?.name && a?.value) : [];
+    const badges = Array.isArray(d.sellerBadges) ? d.sellerBadges : (Array.isArray(p.sellerBadges) ? p.sellerBadges : []);
+    const feedbacks = Array.isArray(d.owner?.feedback?.sellerFeedbacks) ? d.owner.feedback.sellerFeedbacks : [];
+    const delivery = d.shipmentDeliveryDate || '';
+    const ctaText = d.ctaSubInfo?.text || '';
+
+    const parts = [];
+    if (delivery || ctaText || p._hasApprovedBid) {
+      parts.push(`<div class="dp-detail-pills">
+        ${ctaText ? `<span class="dp-pill dp-pill-green">🔥 ${esc(ctaText)}</span>` : ''}
+        ${delivery ? `<span class="dp-pill">🚚 ${esc(delivery)}</span>` : ''}
+        ${p._hasApprovedBid ? `<span class="dp-pill">🤝 İndirimli Teklif Onaylamış</span>` : ''}
+      </div>`);
+    }
+
+    if (attrs.length) {
+      parts.push(`<div class="dp-attr-grid">
+        ${attrs.map(a => `<div class="dp-attr-item"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}
+      </div>`);
+    }
+
+    if (badges.length) {
+      parts.push(`<div class="dp-detail-pills">
+        ${badges.map(b => `<span class="dp-pill">🏅 ${esc(b.name)}</span>`).join('')}
+      </div>`);
+    }
+
+    if (feedbacks.length) {
+      parts.push(`<details class="dp-feedback-box">
+        <summary>💬 Satıcı Değerlendirmeleri (${feedbacks.length})</summary>
+        <div class="dp-feedback-list">
+          ${feedbacks.slice(0, 8).map(fb => {
+            const text = typeof fb === 'string' ? fb : (fb.comment || fb.text || fb.feedbackText || '');
+            const rating = fb.rate || fb.rating || '';
+            const author = fb.memberName || fb.nickname || '';
+            return `<div class="dp-feedback-row">${rating ? `<b>★ ${esc(rating)}</b> ` : ''}${author ? `<span style="color:#64748b;">@${esc(author)}:</span> ` : ''}${esc(text || JSON.stringify(fb))}</div>`;
+          }).join('')}
+        </div>
+      </details>`);
+    }
+
+    setHTML(container, parts.join(''));
+  }
+
+  function renderAutocomplete(suggestions) {
+    const list = $('dp-ac-list');
+    if (!list) return;
+    if (!Array.isArray(suggestions) || !suggestions.length) {
+      list.classList.remove('open');
+      list.replaceChildren();
+      return;
+    }
+    const { esc } = SDS.analyzer;
+    const typeLabels = { BRAND: 'Marka', BRAND_AND_CATEGORY: 'Kategori', MEMBER: 'Satıcı' };
+    setHTML(list, suggestions.slice(0, 8).map(s => {
+      const val = s.keyword || s.title || s.name || s.nickname || '';
+      const label = s.title || s.keyword || s.name || s.nickname || '';
+      const sub = s.subText || typeLabels[s.type] || '';
+      return `<button type="button" class="dp-ac-item" data-ac="${esc(val)}">
+        <span>${esc(label)}</span>
+        ${sub ? `<small>${esc(sub)}</small>` : ''}
+      </button>`;
+    }).join(''));
+    list.classList.add('open');
   }
 
   function openModal(state, id) {
@@ -1805,6 +2063,8 @@
     getModalImages,
     openModal,
     renderModal,
+    renderModalExtra,
+    renderAutocomplete,
     closeModal,
     openLightbox,
     renderLightbox,
@@ -1861,6 +2121,8 @@
       hideDefected: false,
       hideSuspicious: false,
       hideInactive: false,
+      onlyTrustedSeller: false,
+      onlyVerifiedOrVideo: false,
       onlySaved: false,
       brand: '',
       color: '',
@@ -2210,6 +2472,8 @@
     state.local.hideDefected = $('dp-f-nodefect').checked;
     state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
     state.local.hideInactive = $('dp-f-noinactive').checked;
+    state.local.onlyTrustedSeller = $('dp-f-trusted').checked;
+    state.local.onlyVerifiedOrVideo = $('dp-f-verified').checked;
     state.local.onlySaved = $('dp-f-saved').checked;
     state.local.brand = $('dp-f-brand').value;
     state.local.color = $('dp-f-color').value;
@@ -2425,15 +2689,54 @@
     }, 60000);
   });
 
+  let acTimer = null;
+  $('dp-q').addEventListener('input', () => {
+    clearTimeout(acTimer);
+    const val = $('dp-q').value.trim();
+    if (val.length < 2) {
+      SDS.ui.renderAutocomplete([]);
+      return;
+    }
+    acTimer = setTimeout(async () => {
+      try {
+        const list = await SDS.api.fetchAutocomplete(val);
+        if ($('dp-q').value.trim() === val) {
+          SDS.ui.renderAutocomplete(list);
+        }
+      } catch (_) {
+        SDS.ui.renderAutocomplete([]);
+      }
+    }, 220);
+  });
+
+  $('dp-ac-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ac]');
+    if (!btn) return;
+    $('dp-q').value = btn.dataset.ac;
+    SDS.ui.renderAutocomplete([]);
+    syncApiInputs();
+    loadPages(3, true);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.dp-search-wrap')) {
+      SDS.ui.renderAutocomplete([]);
+    }
+  });
+
   $('dp-q').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { syncApiInputs(); loadPages(3, true); }
+    if (e.key === 'Enter') {
+      SDS.ui.renderAutocomplete([]);
+      syncApiInputs();
+      loadPages(3, true);
+    }
   });
 
   [
     'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
     'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
-    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
-    'dp-kw', 'dp-ex', 'dp-local-sort'
+    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-trusted', 'dp-f-verified', 'dp-f-saved',
+    'dp-f-brand', 'dp-f-color', 'dp-f-size', 'dp-kw', 'dp-ex', 'dp-local-sort'
   ].forEach(id => {
     $(id).addEventListener('input', syncLocalInputs);
     $(id).addEventListener('change', syncLocalInputs);
@@ -2441,7 +2744,7 @@
 
   $('dp-reset-local').addEventListener('click', () => {
     $('dp-mindisc').value = 0;
-    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved']
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-trusted', 'dp-f-verified', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
     ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
     $('dp-kw').value = '';
@@ -2496,6 +2799,8 @@
     $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
     $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
     $('dp-f-noinactive').checked = Boolean(state.local.hideInactive);
+    $('dp-f-trusted').checked = Boolean(state.local.onlyTrustedSeller);
+    $('dp-f-verified').checked = Boolean(state.local.onlyVerifiedOrVideo);
     $('dp-f-saved').checked = Boolean(state.local.onlySaved);
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
@@ -2539,6 +2844,25 @@
     }
   });
 
+  async function openProductModal(id) {
+    SDS.ui.openModal(state, id);
+    const item = state.modalItem;
+    if (!item || item._detail || item._detailLoading) return;
+    item._detailLoading = true;
+    SDS.ui.renderModalExtra(item);
+    try {
+      const detail = await SDS.api.fetchProductDetail(item.id);
+      item._detail = detail;
+    } catch (_) {
+      // Ignore transient detail fetch failures; base modal remains usable
+    } finally {
+      item._detailLoading = false;
+      if (state.modalItem?.id === item.id) {
+        SDS.ui.renderModalExtra(item);
+      }
+    }
+  }
+
   $('dp-grid').addEventListener('click', (e) => {
     const blockBtn = e.target.closest('[data-block]');
     if (blockBtn) {
@@ -2558,7 +2882,7 @@
     }
     const openEl = e.target.closest('[data-open]');
     if (openEl) {
-      SDS.ui.openModal(state, Number(openEl.dataset.open));
+      openProductModal(Number(openEl.dataset.open));
     }
   });
 
@@ -2601,7 +2925,7 @@
       const idx = list.findIndex(x => x.id === state.modalItem.id);
       const next = list[idx + Number(itemNavBtn.dataset.mitemNav)];
       if (next) {
-        SDS.ui.openModal(state, next.id);
+        openProductModal(next.id);
         $('dp-modal').scrollTop = 0;
       }
       return;

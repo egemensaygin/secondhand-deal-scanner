@@ -41,8 +41,37 @@
     }
   }
 
+  const detailCache = new Map();
+
+  async function fetchProductDetail(id) {
+    const key = String(id);
+    if (detailCache.has(key)) return detailCache.get(key);
+    const res = await fetch(`/api/dolap/product/${encodeURIComponent(key)}`, {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    detailCache.set(key, data);
+    return data;
+  }
+
+  async function fetchAutocomplete(keyword) {
+    const kw = String(keyword || '').trim();
+    if (kw.length < 2) return [];
+    const res = await fetch(`/api/dolap/autocomplete?keyword=${encodeURIComponent(kw)}`, {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.suggestions) ? data.suggestions : [];
+  }
+
   SDS.api = {
     sleep,
-    fetchPage
+    fetchPage,
+    fetchProductDetail,
+    fetchAutocomplete
   };
 })();
