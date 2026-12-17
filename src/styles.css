@@ -232,6 +232,28 @@
 .dp-favs-btn { border-color: #fcd34d; background: #fffbeb; color: #b45309; }
 .dp-favs-btn:hover { background: #fef3c7; }
 .dp-favs-active { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; }
+.dp-active-lbl { font-size: 10.5px; color: #64748b; }
+.dp-active-lbl.inactive { color: #d97706; font-weight: 600; }
+.dp-filter-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+  background: #0ea578; color: #fff; font-size: 10px; font-weight: 700; margin-left: 3px;
+}
+.dp-main { position: relative; }
+.dp-scroll-top {
+  position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 40px; height: 40px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: rgba(255,255,255,.94); color: #0f172a; font-size: 18px; font-weight: 800;
+  box-shadow: 0 6px 18px rgba(15,23,42,.16); cursor: pointer; z-index: 20;
+  display: none; align-items: center; justify-content: center;
+}
+.dp-scroll-top.visible { display: flex; }
+.dp-scroll-top:hover { background: #0ea578; color: #fff; border-color: #0ea578; }
+.dp-modal-item-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; font-weight: 600;
+}
+.dp-modal-item-nav .dp-btn { padding: 6px 10px; font-size: 12px; }
 .dp-update-btn {
   background: #0284c7; border-color: #0284c7; color: #fff;
   font-size: 12px; padding: 6px 10px; border-radius: 999px;

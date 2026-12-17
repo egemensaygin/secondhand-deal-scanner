@@ -84,3 +84,38 @@ test('isNewerVersion compares semantic versions accurately', () => {
   assert.equal(analyzer.isNewerVersion('1.5.3', '1.5.3'), false);
   assert.equal(analyzer.isNewerVersion('1.6.0', '1.5.9'), false);
 });
+
+test('enrichProduct extracts colours array and detects inactive sellers', () => {
+  const item = analyzer.enrichProduct({
+    id: 21,
+    title: 'Vintage Ceket',
+    price: 900,
+    colours: [{ title: 'Lacivert' }, { title: 'Beyaz' }],
+    owner: { nickname: 'eski', lastActiveDate: '3 ay önce' }
+  });
+  assert.deepEqual([...item._colors], ['Lacivert', 'Beyaz']);
+  assert.equal(item._isInactiveSeller, true);
+
+  const active = analyzer.enrichProduct({
+    id: 22,
+    title: 'Aktif Ürün',
+    price: 400,
+    colours: [{ title: 'Siyah' }],
+    owner: { nickname: 'yeni', lastActiveDate: '15 dakika önce' }
+  });
+  assert.equal(active._isInactiveSeller, false);
+
+  const facets = analyzer.extractFacets([item, active]);
+  assert.equal(facets.colors.length, 3);
+
+  const filtered = analyzer.filterAndSortItems([item, active], {
+    minDiscount: 0,
+    hideInactive: true,
+    color: 'Siyah',
+    keyword: '',
+    exclude: '',
+    sort: 'API'
+  }, new Map(), new Set());
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].id, 22);
+});

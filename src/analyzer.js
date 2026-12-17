@@ -44,6 +44,29 @@
     return `https://dolap.com/urun/${parts.filter(Boolean).join('-')}`;
   }
 
+  function extractColorNames(p) {
+    const names = [];
+    if (Array.isArray(p?.colours)) {
+      p.colours.forEach(c => {
+        const t = c?.title?.trim();
+        if (t && !names.includes(t)) names.push(t);
+      });
+    }
+    const single = p?.color?.title?.trim();
+    if (single && !names.includes(single)) names.push(single);
+    return names;
+  }
+
+  function isInactiveSellerText(lastActive) {
+    if (!lastActive) return false;
+    const s = String(lastActive).toLocaleLowerCase('tr-TR');
+    if (/\b(y[ıi]l|years?)\b/.test(s)) return true;
+    if (/\b(ay|months?)\b/.test(s)) return true;
+    const daysMatch = s.match(/(\d+)\s*(g[üu]n|days?)\b/);
+    if (daysMatch && Number(daysMatch[1]) >= 30) return true;
+    return false;
+  }
+
   function enrichProduct(p) {
     const basePrice = parseTRPrice(p.price);
     const discPrice = p.promotionInfo?.discountedPrice ? parseTRPrice(p.promotionInfo.discountedPrice) : null;
@@ -58,6 +81,9 @@
     const textBlob = `${p.title || ''} ${p.description || ''}`;
     const isSuspicious = /\b(whatsapp|whatsap|watsap|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|iban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*teslim|dm\s*(at|den|yaz)|instagram)\b/i.test(textBlob);
 
+    const lastActive = p.owner?.lastActiveDate || '';
+    const colors = extractColorNames(p);
+
     return {
       ...p,
       _basePrice: basePrice,
@@ -67,6 +93,9 @@
       _isRealDiscount: isRealDiscount,
       _isMultiBuy: isMultiBuy,
       _isSuspicious: isSuspicious,
+      _isInactiveSeller: isInactiveSellerText(lastActive),
+      _lastActive: lastActive,
+      _colors: colors,
       _dealScore: 0,
       _belowMedianPct: 0,
       _promoLabel: promoLabel,
@@ -117,8 +146,8 @@
     items.forEach(p => {
       const b = p.brand?.title?.trim();
       if (b) brands.set(b, (brands.get(b) || 0) + 1);
-      const c = p.color?.title?.trim();
-      if (c) colors.set(c, (colors.get(c) || 0) + 1);
+      const itemColors = Array.isArray(p._colors) && p._colors.length ? p._colors : extractColorNames(p);
+      itemColors.forEach(c => colors.set(c, (colors.get(c) || 0) + 1));
       const s = p.size?.title?.trim();
       if (s) sizes.set(s, (sizes.get(s) || 0) + 1);
     });
@@ -154,9 +183,13 @@
       if (f.hideBoosted && p.isBoosted) return false;
       if (f.hideDefected && p.defected) return false;
       if (f.hideSuspicious && p._isSuspicious) return false;
+      if (f.hideInactive && p._isInactiveSeller) return false;
       if (f.onlySaved && !savedMap.has(p.id)) return false;
       if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
-      if (f.color && (p.color?.title?.trim() || '') !== f.color) return false;
+      if (f.color) {
+        const itemColors = Array.isArray(p._colors) && p._colors.length ? p._colors : extractColorNames(p);
+        if (!itemColors.includes(f.color)) return false;
+      }
       if (f.size && (p.size?.title?.trim() || '') !== f.size) return false;
 
       if (kw || exList.length) {

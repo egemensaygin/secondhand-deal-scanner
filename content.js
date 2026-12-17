@@ -46,6 +46,7 @@
       hideBoosted: false,
       hideDefected: false,
       hideSuspicious: false,
+      hideInactive: false,
       onlySaved: false,
       brand: '',
       color: '',
@@ -394,6 +395,7 @@
     state.local.hideBoosted = $('dp-f-noboost').checked;
     state.local.hideDefected = $('dp-f-nodefect').checked;
     state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
+    state.local.hideInactive = $('dp-f-noinactive').checked;
     state.local.onlySaved = $('dp-f-saved').checked;
     state.local.brand = $('dp-f-brand').value;
     state.local.color = $('dp-f-color').value;
@@ -468,6 +470,10 @@
     SDS.ui.render(state);
   });
 
+  $('dp-scroll-top').addEventListener('click', () => {
+    $('dp-grid-wrap')?.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   $('dp-expand-top').addEventListener('click', () => {
     root.classList.remove('dp-compact');
     $('dp-q')?.focus();
@@ -477,8 +483,9 @@
   let lastGridScrollY = 0;
   let compactLockUntil = 0;
   $('dp-grid-wrap').addEventListener('scroll', (e) => {
-    if (window.innerWidth > 768) return;
     const y = Math.max(0, e.target.scrollTop);
+    $('dp-scroll-top')?.classList.toggle('visible', y > 360);
+    if (window.innerWidth > 768) return;
     const now = Date.now();
     if (now < compactLockUntil) {
       lastGridScrollY = y;
@@ -611,7 +618,7 @@
   [
     'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
     'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
-    'dp-f-nosuspicious', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
+    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
     'dp-kw', 'dp-ex', 'dp-local-sort'
   ].forEach(id => {
     $(id).addEventListener('input', syncLocalInputs);
@@ -620,7 +627,7 @@
 
   $('dp-reset-local').addEventListener('click', () => {
     $('dp-mindisc').value = 0;
-    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-saved']
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
     ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
     $('dp-kw').value = '';
@@ -674,6 +681,7 @@
     $('dp-f-noboost').checked = Boolean(state.local.hideBoosted);
     $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
     $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
+    $('dp-f-noinactive').checked = Boolean(state.local.hideInactive);
     $('dp-f-saved').checked = Boolean(state.local.onlySaved);
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
@@ -756,6 +764,32 @@
     }
     if (e.target.id === 'dp-m-save' && state.modalItem) {
       toggleSave(state.modalItem.id);
+      return;
+    }
+    if (e.target.id === 'dp-m-share' && state.modalItem) {
+      const p = state.modalItem;
+      if (navigator.share) {
+        navigator.share({ title: p.title, url: p._url }).catch(() => {});
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(p._url).then(() => {
+          const btn = $('dp-m-share');
+          if (btn) {
+            btn.textContent = '✓';
+            setTimeout(() => { if ($('dp-m-share')) $('dp-m-share').textContent = '📤'; }, 1500);
+          }
+        }).catch(() => {});
+      }
+      return;
+    }
+    const itemNavBtn = e.target.closest('[data-mitem-nav]');
+    if (itemNavBtn && state.modalItem) {
+      const list = SDS.ui.getFilteredList();
+      const idx = list.findIndex(x => x.id === state.modalItem.id);
+      const next = list[idx + Number(itemNavBtn.dataset.mitemNav)];
+      if (next) {
+        SDS.ui.openModal(state, next.id);
+        $('dp-modal').scrollTop = 0;
+      }
       return;
     }
     const navBtn = e.target.closest('[data-mnav]');

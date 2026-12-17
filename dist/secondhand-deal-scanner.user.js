@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      1.6.0
+// @version      1.7.0
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   window.__SDS_USERSCRIPT = true;
-  window.__SDS_VERSION = '1.6.0';
+  window.__SDS_VERSION = '1.7.0';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
@@ -252,6 +252,28 @@
 .dp-favs-btn { border-color: #fcd34d; background: #fffbeb; color: #b45309; }
 .dp-favs-btn:hover { background: #fef3c7; }
 .dp-favs-active { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; }
+.dp-active-lbl { font-size: 10.5px; color: #64748b; }
+.dp-active-lbl.inactive { color: #d97706; font-weight: 600; }
+.dp-filter-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+  background: #0ea578; color: #fff; font-size: 10px; font-weight: 700; margin-left: 3px;
+}
+.dp-main { position: relative; }
+.dp-scroll-top {
+  position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 40px; height: 40px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: rgba(255,255,255,.94); color: #0f172a; font-size: 18px; font-weight: 800;
+  box-shadow: 0 6px 18px rgba(15,23,42,.16); cursor: pointer; z-index: 20;
+  display: none; align-items: center; justify-content: center;
+}
+.dp-scroll-top.visible { display: flex; }
+.dp-scroll-top:hover { background: #0ea578; color: #fff; border-color: #0ea578; }
+.dp-modal-item-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; font-weight: 600;
+}
+.dp-modal-item-nav .dp-btn { padding: 6px 10px; font-size: 12px; }
 .dp-update-btn {
   background: #0284c7; border-color: #0284c7; color: #fff;
   font-size: 12px; padding: 6px 10px; border-radius: 999px;
@@ -512,7 +534,7 @@
       title: p.title || '',
       description: p.description || '',
       brand: p.brand ? { title: p.brand.title } : null,
-      owner: p.owner ? { nickname: p.owner.nickname } : null,
+      owner: p.owner ? { nickname: p.owner.nickname, lastActiveDate: p.owner.lastActiveDate || '', feedback: p.owner.feedback || null } : null,
       price: p.price,
       _basePrice: p._basePrice,
       _finalPrice: p._finalPrice,
@@ -520,6 +542,9 @@
       _hasPromo: p._hasPromo,
       _isRealDiscount: p._isRealDiscount,
       _isMultiBuy: p._isMultiBuy,
+      _isInactiveSeller: Boolean(p._isInactiveSeller),
+      _lastActive: p._lastActive || '',
+      _colors: Array.isArray(p._colors) ? p._colors : [],
       _promoLabel: p._promoLabel,
       _url: p._url,
       _thumb: p._thumb,
@@ -533,6 +558,7 @@
       condition: p.condition,
       size: p.size,
       color: p.color,
+      createdDate: p.createdDate || '',
       isFlashSale: Boolean(p.isFlashSale),
       hasCoupon: Boolean(p.hasCoupon),
       hasMinPriceBadge: Boolean(p.hasMinPriceBadge),
@@ -664,6 +690,29 @@
     return `https://dolap.com/urun/${parts.filter(Boolean).join('-')}`;
   }
 
+  function extractColorNames(p) {
+    const names = [];
+    if (Array.isArray(p?.colours)) {
+      p.colours.forEach(c => {
+        const t = c?.title?.trim();
+        if (t && !names.includes(t)) names.push(t);
+      });
+    }
+    const single = p?.color?.title?.trim();
+    if (single && !names.includes(single)) names.push(single);
+    return names;
+  }
+
+  function isInactiveSellerText(lastActive) {
+    if (!lastActive) return false;
+    const s = String(lastActive).toLocaleLowerCase('tr-TR');
+    if (/\b(y[ıi]l|years?)\b/.test(s)) return true;
+    if (/\b(ay|months?)\b/.test(s)) return true;
+    const daysMatch = s.match(/(\d+)\s*(g[üu]n|days?)\b/);
+    if (daysMatch && Number(daysMatch[1]) >= 30) return true;
+    return false;
+  }
+
   function enrichProduct(p) {
     const basePrice = parseTRPrice(p.price);
     const discPrice = p.promotionInfo?.discountedPrice ? parseTRPrice(p.promotionInfo.discountedPrice) : null;
@@ -678,6 +727,9 @@
     const textBlob = `${p.title || ''} ${p.description || ''}`;
     const isSuspicious = /\b(whatsapp|whatsap|watsap|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|iban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*teslim|dm\s*(at|den|yaz)|instagram)\b/i.test(textBlob);
 
+    const lastActive = p.owner?.lastActiveDate || '';
+    const colors = extractColorNames(p);
+
     return {
       ...p,
       _basePrice: basePrice,
@@ -687,6 +739,9 @@
       _isRealDiscount: isRealDiscount,
       _isMultiBuy: isMultiBuy,
       _isSuspicious: isSuspicious,
+      _isInactiveSeller: isInactiveSellerText(lastActive),
+      _lastActive: lastActive,
+      _colors: colors,
       _dealScore: 0,
       _belowMedianPct: 0,
       _promoLabel: promoLabel,
@@ -737,8 +792,8 @@
     items.forEach(p => {
       const b = p.brand?.title?.trim();
       if (b) brands.set(b, (brands.get(b) || 0) + 1);
-      const c = p.color?.title?.trim();
-      if (c) colors.set(c, (colors.get(c) || 0) + 1);
+      const itemColors = Array.isArray(p._colors) && p._colors.length ? p._colors : extractColorNames(p);
+      itemColors.forEach(c => colors.set(c, (colors.get(c) || 0) + 1));
       const s = p.size?.title?.trim();
       if (s) sizes.set(s, (sizes.get(s) || 0) + 1);
     });
@@ -774,9 +829,13 @@
       if (f.hideBoosted && p.isBoosted) return false;
       if (f.hideDefected && p.defected) return false;
       if (f.hideSuspicious && p._isSuspicious) return false;
+      if (f.hideInactive && p._isInactiveSeller) return false;
       if (f.onlySaved && !savedMap.has(p.id)) return false;
       if (f.brand && (p.brand?.title?.trim() || '') !== f.brand) return false;
-      if (f.color && (p.color?.title?.trim() || '') !== f.color) return false;
+      if (f.color) {
+        const itemColors = Array.isArray(p._colors) && p._colors.length ? p._colors : extractColorNames(p);
+        if (!itemColors.includes(f.color)) return false;
+      }
       if (f.size && (p.size?.title?.trim() || '') !== f.size) return false;
 
       if (kw || exList.length) {
@@ -1236,6 +1295,7 @@
             <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif Satıcıları Gizle (1+ Ay)</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
           </div>
 
@@ -1298,6 +1358,7 @@
               <button id="dp-more15" class="dp-btn">+500 Ürün</button>
             </div>
           </div>
+          <button id="dp-scroll-top" class="dp-scroll-top" title="En Üste Dön">↑</button>
         </main>
       </div>
 
@@ -1367,6 +1428,7 @@
           <div class="dp-seller-row">
             <span>
               @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}" title="Satıcı son aktiflik">• ${esc(p._lastActive)}</span>` : ''}
               ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
             </span>
             <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
@@ -1474,9 +1536,44 @@
     if (btn) btn.classList.toggle('dp-favs-active', Boolean(state.local.onlySaved));
   }
 
+  function updateFilterBadge(state) {
+    const f = state.local;
+    const count =
+      (f.minDiscount > 0 ? 1 : 0) +
+      (f.onlyRealDiscount ? 1 : 0) +
+      (f.onlyDiscounted ? 1 : 0) +
+      (f.onlyFlash ? 1 : 0) +
+      (f.onlyCoupon ? 1 : 0) +
+      (f.onlyMinPriceBadge ? 1 : 0) +
+      (f.onlyFreeShip ? 1 : 0) +
+      (f.onlyBiddable ? 1 : 0) +
+      (f.hideBoosted ? 1 : 0) +
+      (f.hideDefected ? 1 : 0) +
+      (f.hideSuspicious ? 1 : 0) +
+      (f.hideInactive ? 1 : 0) +
+      (f.brand ? 1 : 0) +
+      (f.color ? 1 : 0) +
+      (f.size ? 1 : 0) +
+      (f.keyword?.trim() ? 1 : 0) +
+      (f.exclude?.trim() ? 1 : 0) +
+      (f.sort && f.sort !== 'API' ? 1 : 0) +
+      (state.api.categoryId ? 1 : 0) +
+      (state.api.condition ? 1 : 0) +
+      (state.api.minPrice ? 1 : 0) +
+      (state.api.maxPrice ? 1 : 0);
+
+    const btn = $('dp-filter-toggle');
+    if (btn) {
+      setHTML(btn, count > 0
+        ? `⚙️ <span class="dp-hide-xxs">Filtre</span> <span class="dp-filter-badge">${count}</span>`
+        : `⚙️ <span class="dp-hide-xxs">Filtre</span>`);
+    }
+  }
+
   function render(state, opts = {}) {
     const { preserveScroll = false, appendOnly = false } = opts;
     updateFavsButton(state);
+    updateFilterBadge(state);
     const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
     const promoCount = state.items.filter(p => p._hasPromo).length;
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
@@ -1603,6 +1700,10 @@
     const imgs = getModalImages(p);
     const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
 
+    const modalIdx = currentFiltered.findIndex(x => x.id === p.id);
+    const colorsText = (p._colors?.length ? p._colors : (p.color?.title ? [p.color.title] : [])).join(', ');
+    const feedbackCount = p.owner?.feedback?.feedbackCount;
+
     setHTML($('dp-modal'), `
       <div class="dp-modal-left">
         <div class="dp-modal-main-img" id="dp-modal-img-wrap">
@@ -1624,7 +1725,7 @@
       <div class="dp-modal-right">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div>
-            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${p.color?.title ? '• ' + esc(p.color.title) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
+            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${colorsText ? '• ' + esc(colorsText) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
             <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
           </div>
           <button id="dp-m-close" class="dp-btn dp-hide-xs">✕</button>
@@ -1644,10 +1745,12 @@
           <span>💬 ${p._bids} Teklif</span>
         </div>
 
-        <div style="font-size:12.5px;color:#475569;">
+        <div style="font-size:12.5px;color:#475569;line-height:1.5;">
           <b>Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} •
-          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'} •
-          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} (Puan: ${p._score || '-'})
+          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'}<br/>
+          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} ${p._score ? `(⭐ ${p._score})` : ''} ${feedbackCount ? `(${feedbackCount} değerlendirme)` : ''}
+          ${p._lastActive ? ` • <span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">Son Aktif: ${esc(p._lastActive)}</span>` : ''}
+          ${p.createdDate ? ` • <b>Eklenme:</b> ${esc(p.createdDate)}` : ''}
         </div>
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
@@ -1659,8 +1762,16 @@
 
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
           <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
-          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★ Favorilerde' : '☆ Favorile'}</button>
+          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★' : '☆'}</button>
+          <button id="dp-m-share" class="dp-btn" title="Paylaş / Link Kopyala">📤</button>
         </div>
+        ${modalIdx >= 0 && currentFiltered.length > 1 ? `
+          <div class="dp-modal-item-nav">
+            <button class="dp-btn" data-mitem-nav="-1" ${modalIdx === 0 ? 'disabled' : ''}>← Önceki İlan</button>
+            <span>${modalIdx + 1} / ${currentFiltered.length}</span>
+            <button class="dp-btn" data-mitem-nav="1" ${modalIdx >= currentFiltered.length - 1 ? 'disabled' : ''}>Sonraki İlan →</button>
+          </div>
+        ` : ''}
       </div>
     `);
     renderLightbox(state);
@@ -1681,11 +1792,16 @@
     state.modalItem = null;
   }
 
+  function getFilteredList() {
+    return currentFiltered;
+  }
+
   SDS.ui = {
     buildShell,
     render,
     updateFavsButton,
     updateDynamicFacets,
+    getFilteredList,
     getModalImages,
     openModal,
     renderModal,
@@ -1744,6 +1860,7 @@
       hideBoosted: false,
       hideDefected: false,
       hideSuspicious: false,
+      hideInactive: false,
       onlySaved: false,
       brand: '',
       color: '',
@@ -2092,6 +2209,7 @@
     state.local.hideBoosted = $('dp-f-noboost').checked;
     state.local.hideDefected = $('dp-f-nodefect').checked;
     state.local.hideSuspicious = $('dp-f-nosuspicious').checked;
+    state.local.hideInactive = $('dp-f-noinactive').checked;
     state.local.onlySaved = $('dp-f-saved').checked;
     state.local.brand = $('dp-f-brand').value;
     state.local.color = $('dp-f-color').value;
@@ -2166,6 +2284,10 @@
     SDS.ui.render(state);
   });
 
+  $('dp-scroll-top').addEventListener('click', () => {
+    $('dp-grid-wrap')?.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   $('dp-expand-top').addEventListener('click', () => {
     root.classList.remove('dp-compact');
     $('dp-q')?.focus();
@@ -2175,8 +2297,9 @@
   let lastGridScrollY = 0;
   let compactLockUntil = 0;
   $('dp-grid-wrap').addEventListener('scroll', (e) => {
-    if (window.innerWidth > 768) return;
     const y = Math.max(0, e.target.scrollTop);
+    $('dp-scroll-top')?.classList.toggle('visible', y > 360);
+    if (window.innerWidth > 768) return;
     const now = Date.now();
     if (now < compactLockUntil) {
       lastGridScrollY = y;
@@ -2309,7 +2432,7 @@
   [
     'dp-mindisc', 'dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon',
     'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect',
-    'dp-f-nosuspicious', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
+    'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved', 'dp-f-brand', 'dp-f-color', 'dp-f-size',
     'dp-kw', 'dp-ex', 'dp-local-sort'
   ].forEach(id => {
     $(id).addEventListener('input', syncLocalInputs);
@@ -2318,7 +2441,7 @@
 
   $('dp-reset-local').addEventListener('click', () => {
     $('dp-mindisc').value = 0;
-    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-saved']
+    ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
     ['dp-f-brand', 'dp-f-color', 'dp-f-size'].forEach(id => { $(id).value = ''; });
     $('dp-kw').value = '';
@@ -2372,6 +2495,7 @@
     $('dp-f-noboost').checked = Boolean(state.local.hideBoosted);
     $('dp-f-nodefect').checked = Boolean(state.local.hideDefected);
     $('dp-f-nosuspicious').checked = Boolean(state.local.hideSuspicious);
+    $('dp-f-noinactive').checked = Boolean(state.local.hideInactive);
     $('dp-f-saved').checked = Boolean(state.local.onlySaved);
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
@@ -2454,6 +2578,32 @@
     }
     if (e.target.id === 'dp-m-save' && state.modalItem) {
       toggleSave(state.modalItem.id);
+      return;
+    }
+    if (e.target.id === 'dp-m-share' && state.modalItem) {
+      const p = state.modalItem;
+      if (navigator.share) {
+        navigator.share({ title: p.title, url: p._url }).catch(() => {});
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(p._url).then(() => {
+          const btn = $('dp-m-share');
+          if (btn) {
+            btn.textContent = '✓';
+            setTimeout(() => { if ($('dp-m-share')) $('dp-m-share').textContent = '📤'; }, 1500);
+          }
+        }).catch(() => {});
+      }
+      return;
+    }
+    const itemNavBtn = e.target.closest('[data-mitem-nav]');
+    if (itemNavBtn && state.modalItem) {
+      const list = SDS.ui.getFilteredList();
+      const idx = list.findIndex(x => x.id === state.modalItem.id);
+      const next = list[idx + Number(itemNavBtn.dataset.mitemNav)];
+      if (next) {
+        SDS.ui.openModal(state, next.id);
+        $('dp-modal').scrollTop = 0;
+      }
       return;
     }
     const navBtn = e.target.closest('[data-mnav]');

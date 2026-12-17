@@ -157,6 +157,7 @@
             <label class="dp-check"><input type="checkbox" id="dp-f-noboost" /> <span>🚫 Öne Çıkanları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nodefect" /> <span>✨ Kusurluları Gizle</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-nosuspicious" /> <span>⚠️ Şüpheli/WP İlanları Gizle</span></label>
+            <label class="dp-check"><input type="checkbox" id="dp-f-noinactive" /> <span>💤 Pasif Satıcıları Gizle (1+ Ay)</span></label>
             <label class="dp-check"><input type="checkbox" id="dp-f-saved" /> <span>⭐ Sadece Kaydedilenler</span></label>
           </div>
 
@@ -219,6 +220,7 @@
               <button id="dp-more15" class="dp-btn">+500 Ürün</button>
             </div>
           </div>
+          <button id="dp-scroll-top" class="dp-scroll-top" title="En Üste Dön">↑</button>
         </main>
       </div>
 
@@ -288,6 +290,7 @@
           <div class="dp-seller-row">
             <span>
               @${esc(p.owner?.nickname || '-')} ${p._score ? `(${p._score})` : ''}
+              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}" title="Satıcı son aktiflik">• ${esc(p._lastActive)}</span>` : ''}
               ${p.owner?.nickname ? `<button class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Satıcıyı Kara Listeye Al">🚫</button>` : ''}
             </span>
             <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlana Git ↗</a>
@@ -395,9 +398,44 @@
     if (btn) btn.classList.toggle('dp-favs-active', Boolean(state.local.onlySaved));
   }
 
+  function updateFilterBadge(state) {
+    const f = state.local;
+    const count =
+      (f.minDiscount > 0 ? 1 : 0) +
+      (f.onlyRealDiscount ? 1 : 0) +
+      (f.onlyDiscounted ? 1 : 0) +
+      (f.onlyFlash ? 1 : 0) +
+      (f.onlyCoupon ? 1 : 0) +
+      (f.onlyMinPriceBadge ? 1 : 0) +
+      (f.onlyFreeShip ? 1 : 0) +
+      (f.onlyBiddable ? 1 : 0) +
+      (f.hideBoosted ? 1 : 0) +
+      (f.hideDefected ? 1 : 0) +
+      (f.hideSuspicious ? 1 : 0) +
+      (f.hideInactive ? 1 : 0) +
+      (f.brand ? 1 : 0) +
+      (f.color ? 1 : 0) +
+      (f.size ? 1 : 0) +
+      (f.keyword?.trim() ? 1 : 0) +
+      (f.exclude?.trim() ? 1 : 0) +
+      (f.sort && f.sort !== 'API' ? 1 : 0) +
+      (state.api.categoryId ? 1 : 0) +
+      (state.api.condition ? 1 : 0) +
+      (state.api.minPrice ? 1 : 0) +
+      (state.api.maxPrice ? 1 : 0);
+
+    const btn = $('dp-filter-toggle');
+    if (btn) {
+      setHTML(btn, count > 0
+        ? `⚙️ <span class="dp-hide-xxs">Filtre</span> <span class="dp-filter-badge">${count}</span>`
+        : `⚙️ <span class="dp-hide-xxs">Filtre</span>`);
+    }
+  }
+
   function render(state, opts = {}) {
     const { preserveScroll = false, appendOnly = false } = opts;
     updateFavsButton(state);
+    updateFilterBadge(state);
     const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
     const promoCount = state.items.filter(p => p._hasPromo).length;
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
@@ -524,6 +562,10 @@
     const imgs = getModalImages(p);
     const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
 
+    const modalIdx = currentFiltered.findIndex(x => x.id === p.id);
+    const colorsText = (p._colors?.length ? p._colors : (p.color?.title ? [p.color.title] : [])).join(', ');
+    const feedbackCount = p.owner?.feedback?.feedbackCount;
+
     setHTML($('dp-modal'), `
       <div class="dp-modal-left">
         <div class="dp-modal-main-img" id="dp-modal-img-wrap">
@@ -545,7 +587,7 @@
       <div class="dp-modal-right">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div>
-            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${p.color?.title ? '• ' + esc(p.color.title) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
+            <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${colorsText ? '• ' + esc(colorsText) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
             <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
           </div>
           <button id="dp-m-close" class="dp-btn dp-hide-xs">✕</button>
@@ -565,10 +607,12 @@
           <span>💬 ${p._bids} Teklif</span>
         </div>
 
-        <div style="font-size:12.5px;color:#475569;">
+        <div style="font-size:12.5px;color:#475569;line-height:1.5;">
           <b>Durum:</b> ${esc(CONDITIONS[p.condition] || p.condition || '-')} •
-          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'} •
-          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} (Puan: ${p._score || '-'})
+          <b>Kargo:</b> ${p._freeShip ? 'Satıcı Öder (Ücretsiz)' : 'Alıcı Öder'}<br/>
+          <b>Satıcı:</b> @${esc(p.owner?.nickname || '-')} ${p._score ? `(⭐ ${p._score})` : ''} ${feedbackCount ? `(${feedbackCount} değerlendirme)` : ''}
+          ${p._lastActive ? ` • <span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">Son Aktif: ${esc(p._lastActive)}</span>` : ''}
+          ${p.createdDate ? ` • <b>Eklenme:</b> ${esc(p.createdDate)}` : ''}
         </div>
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
@@ -580,8 +624,16 @@
 
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
           <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
-          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★ Favorilerde' : '☆ Favorile'}</button>
+          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★' : '☆'}</button>
+          <button id="dp-m-share" class="dp-btn" title="Paylaş / Link Kopyala">📤</button>
         </div>
+        ${modalIdx >= 0 && currentFiltered.length > 1 ? `
+          <div class="dp-modal-item-nav">
+            <button class="dp-btn" data-mitem-nav="-1" ${modalIdx === 0 ? 'disabled' : ''}>← Önceki İlan</button>
+            <span>${modalIdx + 1} / ${currentFiltered.length}</span>
+            <button class="dp-btn" data-mitem-nav="1" ${modalIdx >= currentFiltered.length - 1 ? 'disabled' : ''}>Sonraki İlan →</button>
+          </div>
+        ` : ''}
       </div>
     `);
     renderLightbox(state);
@@ -602,11 +654,16 @@
     state.modalItem = null;
   }
 
+  function getFilteredList() {
+    return currentFiltered;
+  }
+
   SDS.ui = {
     buildShell,
     render,
     updateFavsButton,
     updateDynamicFacets,
+    getFilteredList,
     getModalImages,
     openModal,
     renderModal,
