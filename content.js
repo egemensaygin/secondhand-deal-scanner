@@ -123,12 +123,26 @@
     $('dp-sidebar-backdrop')?.classList.toggle('open', open);
   }
 
+  let progressClearTimer = null;
+
   function setScanningUI(active, msg = '') {
     state.scanning = active;
+    if (progressClearTimer) {
+      clearTimeout(progressClearTimer);
+      progressClearTimer = null;
+    }
+    document.querySelector('.dp-statusbar')?.classList.toggle('is-scanning', active);
     $('dp-stop-btn').style.display = active ? 'inline-block' : 'none';
     ['dp-search-btn', 'dp-scan5-btn', 'dp-scan25-btn', 'dp-slice-btn', 'dp-apply-api', 'dp-more1', 'dp-more5', 'dp-more15']
       .forEach(id => { $(id).disabled = active; });
     $('dp-progress').textContent = msg;
+    if (!active && msg && !msg.startsWith('Hata') && !msg.startsWith('Hız limiti')) {
+      progressClearTimer = setTimeout(() => {
+        if (!state.scanning && !state.watchTimer && window.innerWidth <= 768) {
+          $('dp-progress').textContent = '';
+        }
+      }, 2400);
+    }
   }
 
   let activeScanToken = 0;
@@ -138,6 +152,11 @@
     const scanToken = ++activeScanToken;
 
     if (reset) {
+      if (state.local.onlySaved) {
+        state.local.onlySaved = false;
+        const savedChk = $('dp-f-saved');
+        if (savedChk) savedChk.checked = false;
+      }
       state.items = [];
       state.seenIds.clear();
       state.nextPage = 0;
@@ -219,6 +238,11 @@
   async function loadSlicedScan() {
     const scanToken = ++activeScanToken;
     syncApiInputs();
+    if (state.local.onlySaved) {
+      state.local.onlySaved = false;
+      const savedChk = $('dp-f-saved');
+      if (savedChk) savedChk.checked = false;
+    }
     state.items = [];
     state.seenIds.clear();
     state.nextPage = 0;
@@ -288,12 +312,13 @@
     if (!nowSaved) {
       state.savedMap.delete(id);
     } else {
-      const item = state.items.find(x => x.id === id);
+      const item = state.items.find(x => x.id === id) || (state.modalItem?.id === id ? state.modalItem : null);
       if (item) {
         state.savedMap.set(id, SDS.storage.compactItemForArchive(item));
       }
     }
     SDS.storage.saveSavedMap(state.savedMap);
+    SDS.ui.updateFavsButton(state);
 
     if (state.local.onlySaved) {
       SDS.ui.render(state, { preserveScroll: true });
@@ -434,6 +459,45 @@
     state.open = false;
     root.classList.remove('open');
   });
+
+  $('dp-favs-btn').addEventListener('click', () => {
+    state.local.onlySaved = !state.local.onlySaved;
+    const savedChk = $('dp-f-saved');
+    if (savedChk) savedChk.checked = state.local.onlySaved;
+    setMobileSidebar(false);
+    SDS.ui.render(state);
+  });
+
+  $('dp-expand-top').addEventListener('click', () => {
+    root.classList.remove('dp-compact');
+    $('dp-q')?.focus();
+  });
+
+  // Auto-collapse top header on mobile downward scroll to maximize listing area
+  let lastGridScrollY = 0;
+  let compactLockUntil = 0;
+  $('dp-grid-wrap').addEventListener('scroll', (e) => {
+    if (window.innerWidth > 768) return;
+    const y = Math.max(0, e.target.scrollTop);
+    const now = Date.now();
+    if (now < compactLockUntil) {
+      lastGridScrollY = y;
+      return;
+    }
+    const dy = y - lastGridScrollY;
+    lastGridScrollY = y;
+    const isCompact = root.classList.contains('dp-compact');
+    if (y < 24 && isCompact) {
+      root.classList.remove('dp-compact');
+      compactLockUntil = now + 260;
+    } else if (y > 56 && dy > 14 && !isCompact) {
+      root.classList.add('dp-compact');
+      compactLockUntil = now + 260;
+    } else if (dy < -24 && isCompact) {
+      root.classList.remove('dp-compact');
+      compactLockUntil = now + 260;
+    }
+  }, { passive: true });
 
   $('dp-filter-toggle').addEventListener('click', () => {
     const isOpen = $('dp-sidebar')?.classList.contains('open');
@@ -676,13 +740,32 @@
     }
   });
 
+  function stepModalImage(delta) {
+    if (!state.modalItem) return;
+    const imgs = SDS.ui.getModalImages(state.modalItem);
+    if (imgs.length <= 1) return;
+    state.modalImgIdx = (state.modalImgIdx + delta + imgs.length) % imgs.length;
+    state.lightboxZoomed = false;
+    SDS.ui.renderModal(state);
+  }
+
   $('dp-modal-bg').addEventListener('click', (e) => {
-    if (e.target.id === 'dp-modal-bg' || e.target.id === 'dp-m-close') {
+    if (e.target.id === 'dp-modal-bg' || e.target.id === 'dp-m-close' || e.target.closest('[data-mclose]')) {
       SDS.ui.closeModal(state);
       return;
     }
     if (e.target.id === 'dp-m-save' && state.modalItem) {
       toggleSave(state.modalItem.id);
+      return;
+    }
+    const navBtn = e.target.closest('[data-mnav]');
+    if (navBtn) {
+      e.stopPropagation();
+      stepModalImage(Number(navBtn.dataset.mnav));
+      return;
+    }
+    if (e.target.id === 'dp-modal-hero' || e.target.id === 'dp-m-zoom' || e.target.closest('#dp-m-zoom')) {
+      SDS.ui.openLightbox(state);
       return;
     }
     const thumb = e.target.closest('[data-mimg]');
@@ -692,26 +775,68 @@
     }
   });
 
+  $('dp-lightbox').addEventListener('click', (e) => {
+    if (e.target.id === 'dp-lb-close' || e.target.id === 'dp-lb-stage' || e.target.id === 'dp-lightbox') {
+      SDS.ui.closeLightbox(state);
+      return;
+    }
+    const navBtn = e.target.closest('[data-lbnav]');
+    if (navBtn) {
+      e.stopPropagation();
+      stepModalImage(Number(navBtn.dataset.lbnav));
+      return;
+    }
+    if (e.target.id === 'dp-lb-img') {
+      state.lightboxZoomed = !state.lightboxZoomed;
+      SDS.ui.renderLightbox(state);
+    }
+  });
+
+  // Touch swipe for modal & lightbox photos
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  function attachSwipe(containerId) {
+    const el = $(containerId);
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (state.lightboxZoomed && containerId === 'dp-lightbox') return;
+      if (!swipeStartX || !e.changedTouches.length) return;
+      if (containerId === 'dp-modal' && !e.target.closest('.dp-modal-left')) return;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      swipeStartX = 0;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        stepModalImage(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+  }
+  attachSwipe('dp-modal');
+  attachSwipe('dp-lightbox');
+
   document.addEventListener('keydown', (e) => {
     if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
-      const imgs = (state.modalItem.images?.length ? state.modalItem.images : [state.modalItem._thumb]).filter(Boolean);
-      if (e.key === 'ArrowRight' && imgs.length > 1) {
-        state.modalImgIdx = (state.modalImgIdx + 1) % imgs.length;
-        SDS.ui.renderModal(state);
+      if (e.key === 'ArrowRight') {
+        stepModalImage(1);
         return;
       }
-      if (e.key === 'ArrowLeft' && imgs.length > 1) {
-        state.modalImgIdx = (state.modalImgIdx - 1 + imgs.length) % imgs.length;
-        SDS.ui.renderModal(state);
+      if (e.key === 'ArrowLeft') {
+        stepModalImage(-1);
         return;
       }
     }
     if (e.key === 'Escape') {
-      if ($('dp-modal-bg').classList.contains('open')) SDS.ui.closeModal(state);
+      if ($('dp-lightbox').classList.contains('open')) SDS.ui.closeLightbox(state);
+      else if ($('dp-modal-bg').classList.contains('open')) SDS.ui.closeModal(state);
       else if ($('dp-sidebar')?.classList.contains('open')) setMobileSidebar(false);
       else if (state.open) { state.open = false; root.classList.remove('open'); }
     }
   });
 
+  SDS.ui.updateFavsButton(state);
   SDS.ui.updateDynamicFacets(state);
 })();

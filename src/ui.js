@@ -64,30 +64,36 @@
     const root = document.createElement('div');
     root.id = 'dp-root';
     setHTML(root, `
-      <div class="dp-topbar">
+      <div class="dp-topbar" id="dp-topbar">
         <div class="dp-topbar-head">
           <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">PRO</span></div>
           <button id="dp-update-btn" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut! Güncellemek için tıklayın."></button>
-          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ Filtreler</button>
-          <button id="dp-close-btn" class="dp-btn">✕ Kapat</button>
+          <button id="dp-expand-top" class="dp-btn dp-expand-btn" title="Arama çubuğunu göster">🔍</button>
+          <button id="dp-favs-btn" class="dp-btn dp-favs-btn" title="Kaydettiğin Favori İlanlar">⭐ <span class="dp-hide-xs">Favoriler </span>(<b id="dp-favs-count">0</b>)</button>
+          <button id="dp-filter-toggle" class="dp-btn dp-mobile-only">⚙️ <span class="dp-hide-xxs">Filtre</span></button>
+          <button id="dp-close-btn" class="dp-btn">✕<span class="dp-hide-xs"> Kapat</span></button>
         </div>
-        <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
-        <div class="dp-topbar-actions">
-          <select id="dp-order" class="dp-select">
-            <option value="SUITABLE">Önerilen</option>
-            <option value="PRICE_ASC">Fiyat: Artan</option>
-            <option value="PRICE_DESC">Fiyat: Azalan</option>
-            <option value="NEWEST">En Yeniler</option>
-            <option value="MOST_LIKED">En Çok Beğenilen</option>
-          </select>
-          <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
-          <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
-          <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1000)</button>
-          <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
-          <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
-          <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
-          <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
-          <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+        <div class="dp-topbar-collapsible">
+          <div class="dp-search-row">
+            <input id="dp-q" class="dp-input dp-search" type="search" placeholder="Marka, ürün, model ara (ör: zara keten, nike, dyson)..." />
+            <button id="dp-search-btn" class="dp-btn dp-btn-primary">Ara (60)</button>
+          </div>
+          <div class="dp-topbar-actions">
+            <select id="dp-order" class="dp-select">
+              <option value="SUITABLE">Önerilen</option>
+              <option value="PRICE_ASC">Fiyat: Artan</option>
+              <option value="PRICE_DESC">Fiyat: Azalan</option>
+              <option value="NEWEST">En Yeniler</option>
+              <option value="MOST_LIKED">En Çok Beğenilen</option>
+            </select>
+            <button id="dp-scan5-btn" class="dp-btn dp-btn-warn">⚡ Fırsat (300)</button>
+            <button id="dp-scan25-btn" class="dp-btn dp-btn-warn">🔥 Derin (1000)</button>
+            <button id="dp-slice-btn" class="dp-btn dp-btn-warn" title="Fiyat dilimlerine bölerek daha fazla ürün tara">🔪 Dilimli</button>
+            <button id="dp-stop-btn" class="dp-btn dp-btn-danger" style="display:none;">Durdur</button>
+            <button id="dp-view-btn" class="dp-btn" title="Kart / Tablo Görünümü">📋 Tablo</button>
+            <button id="dp-watch-btn" class="dp-btn" title="60sn'de bir yeni ilan kontrolü">🔔 Alarm</button>
+            <button id="dp-csv-btn" class="dp-btn" title="Görünenleri CSV indir">CSV</button>
+          </div>
         </div>
       </div>
 
@@ -218,6 +224,16 @@
 
       <div class="dp-modal-bg" id="dp-modal-bg">
         <div class="dp-modal" id="dp-modal"></div>
+      </div>
+
+      <div class="dp-lightbox" id="dp-lightbox">
+        <button class="dp-lb-close" id="dp-lb-close" title="Kapat">✕</button>
+        <button class="dp-img-nav dp-nav-prev" data-lbnav="-1" title="Önceki">‹</button>
+        <div class="dp-lb-stage" id="dp-lb-stage">
+          <img id="dp-lb-img" src="" alt="" />
+        </div>
+        <button class="dp-img-nav dp-nav-next" data-lbnav="1" title="Sonraki">›</button>
+        <div class="dp-lb-caption" id="dp-lb-caption"></div>
       </div>
     `);
     document.documentElement.appendChild(root);
@@ -372,8 +388,16 @@
     }
   }
 
+  function updateFavsButton(state) {
+    const countEl = $('dp-favs-count');
+    if (countEl) countEl.textContent = String(state.savedMap.size);
+    const btn = $('dp-favs-btn');
+    if (btn) btn.classList.toggle('dp-favs-active', Boolean(state.local.onlySaved));
+  }
+
   function render(state, opts = {}) {
     const { preserveScroll = false, appendOnly = false } = opts;
+    updateFavsButton(state);
     const filtered = SDS.analyzer.filterAndSortItems(state.items, state.local, state.savedMap, state.blockedSellers);
     const promoCount = state.items.filter(p => p._hasPromo).length;
     const realDiscCount = state.items.filter(p => p._isRealDiscount).length;
@@ -416,9 +440,15 @@
 
     if (!filtered.length) {
       grid.className = 'dp-grid';
-      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;">
-        ${state.items.length || state.local.onlySaved ? 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.' : 'Başlamak için yukarıdan "Ara" veya "Fırsat" butonuna tıkla.'}
-      </div>`);
+      let emptyMsg = 'Başlamak için yukarıdan "Ara" veya "Fırsat" butonuna tıkla.';
+      if (state.local.onlySaved) {
+        emptyMsg = state.savedMap.size === 0
+          ? '⭐ Henüz favori ilan kaydetmedin.<br/><span style="font-size:12.5px;display:inline-block;margin-top:6px;">Beğendiğin ilanların sağ üstündeki <b>☆</b> yıldızına dokunarak buraya ekleyebilirsin. Kaydettiğin ilanlar tarayıcı hafızasında kalıcı tutulur ve fiyatı düştüğünde <b>📉 Düştü</b> rozetiyle işaretlenir.</span>'
+          : `⭐ Kayıtlı <b>${state.savedMap.size}</b> favori ilanın var ancak seçili diğer yerel filtrelere uymuyor. Sol menüden "Yerel Filtreleri Sıfırla" ile tümünü görebilirsin.`;
+      } else if (state.items.length) {
+        emptyMsg = 'Seçtiğin yerel filtrelere uyan ürün bulunamadı. Daha fazla sayfa tarayabilir veya filtreleri gevşetebilirsin.';
+      }
+      setHTML(grid, `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;line-height:1.5;">${emptyMsg}</div>`);
       return;
     }
 
@@ -450,19 +480,67 @@
     ensureObserver(state);
   }
 
+  function getModalImages(p) {
+    if (!p) return [];
+    return (p.images?.length ? p.images.map(i => i.path) : [p._thumb]).filter(Boolean);
+  }
+
+  function renderLightbox(state) {
+    const p = state.modalItem;
+    const lb = $('dp-lightbox');
+    if (!p || !lb || !lb.classList.contains('open')) return;
+    const imgs = getModalImages(p);
+    const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
+    const imgEl = $('dp-lb-img');
+    if (imgEl) {
+      imgEl.src = activeImg;
+      imgEl.classList.toggle('zoomed', Boolean(state.lightboxZoomed));
+    }
+    const cap = $('dp-lb-caption');
+    if (cap) {
+      cap.textContent = `${state.modalImgIdx + 1} / ${imgs.length} • Yakınlaştırmak için fotoğrafa dokunun`;
+    }
+    lb.querySelectorAll('[data-lbnav]').forEach(btn => {
+      btn.style.display = imgs.length > 1 ? 'flex' : 'none';
+    });
+  }
+
+  function openLightbox(state) {
+    if (!state.modalItem) return;
+    state.lightboxZoomed = false;
+    $('dp-lightbox')?.classList.add('open');
+    renderLightbox(state);
+  }
+
+  function closeLightbox(state) {
+    state.lightboxZoomed = false;
+    $('dp-lightbox')?.classList.remove('open');
+  }
+
   function renderModal(state) {
     const p = state.modalItem;
     if (!p) return;
     const { esc, formatTL } = SDS.analyzer;
-    const imgs = (p.images?.length ? p.images.map(i => i.path) : [p._thumb]).filter(Boolean);
+    const imgs = getModalImages(p);
     const activeImg = imgs[state.modalImgIdx] || imgs[0] || '';
 
     setHTML($('dp-modal'), `
       <div class="dp-modal-left">
-        <div class="dp-modal-main-img"><img src="${esc(activeImg)}" alt="" /></div>
-        <div class="dp-modal-thumbs">
-          ${imgs.map((src, idx) => `<img src="${esc(src)}" class="${idx === state.modalImgIdx ? 'active' : ''}" data-mimg="${idx}" />`).join('')}
+        <div class="dp-modal-main-img" id="dp-modal-img-wrap">
+          <img src="${esc(activeImg)}" alt="" id="dp-modal-hero" title="Tam ekran büyütmek için tıklayın" />
+          ${imgs.length > 1 ? `
+            <button class="dp-img-nav dp-nav-prev" data-mnav="-1" title="Önceki Fotoğraf">‹</button>
+            <button class="dp-img-nav dp-nav-next" data-mnav="1" title="Sonraki Fotoğraf">›</button>
+            <span class="dp-img-counter">${state.modalImgIdx + 1} / ${imgs.length}</span>
+          ` : ''}
+          <button class="dp-img-zoom-pill" id="dp-m-zoom" title="Tam Ekran Büyüt">🔍 Büyüt</button>
+          <button class="dp-img-floating-close dp-mobile-only" data-mclose="1" title="Kapat">✕</button>
         </div>
+        ${imgs.length > 1 ? `
+          <div class="dp-modal-thumbs">
+            ${imgs.map((src, idx) => `<img src="${esc(src)}" class="${idx === state.modalImgIdx ? 'active' : ''}" data-mimg="${idx}" />`).join('')}
+          </div>
+        ` : ''}
       </div>
       <div class="dp-modal-right">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
@@ -470,7 +548,7 @@
             <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(p.brand?.title || 'Marka Yok')} ${p.color?.title ? '• ' + esc(p.color.title) : ''} ${p.size?.title ? '• Beden: ' + esc(p.size.title) : ''}</div>
             <h2 style="margin:4px 0 0;font-size:18px;line-height:1.3;">${esc(p.title)}</h2>
           </div>
-          <button id="dp-m-close" class="dp-btn">✕</button>
+          <button id="dp-m-close" class="dp-btn dp-hide-xs">✕</button>
         </div>
 
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
@@ -495,17 +573,18 @@
 
         <div class="dp-modal-desc">${esc(p.description || 'Açıklama yok.')}</div>
 
-        ${SDS.qrcode ? `<div class="dp-qr-box">
+        ${SDS.qrcode ? `<div class="dp-qr-box dp-hide-xs">
           <div>${SDS.qrcode.toSVG(p._url.length > 100 ? `https://dolap.com/urun/${p.id}` : p._url, 84)}</div>
           <div><b>Mobilde Aç (QR)</b><br/>Telefon kamerasıyla okutup ilanı doğrudan Dolap uygulamasında açabilirsin.</div>
         </div>` : ''}
 
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:8px;">
           <a href="${esc(p._url)}" target="_blank" rel="noopener" class="dp-btn dp-btn-primary" style="flex:1;text-align:center;text-decoration:none;">Dolap'ta Aç ↗</a>
-          <button id="dp-m-save" class="dp-btn">${state.savedMap.has(p.id) ? '★ Kaydedildi' : '☆ Kaydet'}</button>
+          <button id="dp-m-save" class="dp-btn ${state.savedMap.has(p.id) ? 'dp-favs-active' : ''}">${state.savedMap.has(p.id) ? '★ Favorilerde' : '☆ Favorile'}</button>
         </div>
       </div>
     `);
+    renderLightbox(state);
   }
 
   function openModal(state, id) {
@@ -518,6 +597,7 @@
   }
 
   function closeModal(state) {
+    closeLightbox(state);
     $('dp-modal-bg').classList.remove('open');
     state.modalItem = null;
   }
@@ -525,9 +605,14 @@
   SDS.ui = {
     buildShell,
     render,
+    updateFavsButton,
     updateDynamicFacets,
+    getModalImages,
     openModal,
     renderModal,
-    closeModal
+    closeModal,
+    openLightbox,
+    renderLightbox,
+    closeLightbox
   };
 })();
