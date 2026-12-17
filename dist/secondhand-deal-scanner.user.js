@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      1.5.3
+// @version      1.5.4
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   window.__SDS_USERSCRIPT = true;
-  window.__SDS_VERSION = '1.5.3';
+  window.__SDS_VERSION = '1.5.4';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
@@ -1601,8 +1601,11 @@
     $('dp-progress').textContent = msg;
   }
 
+  let activeScanToken = 0;
+
   async function loadPages(count, reset = false) {
-    if (state.scanning) return;
+    if (state.scanning && !reset) return;
+    const scanToken = ++activeScanToken;
 
     if (reset) {
       state.items = [];
@@ -1624,13 +1627,16 @@
 
     try {
       for (let i = 0; i < count; i++) {
-        if (state.stopRequested || !state.hasMore) break;
+        if (state.stopRequested || !state.hasMore || scanToken !== activeScanToken) break;
         const page = state.nextPage;
         $('dp-progress').textContent = `Sayfa ${page + 1} çekiliyor... (${state.items.length} ürün)`;
 
         const data = await SDS.api.fetchPage(state.api, page, (attempt, maxRetries, waitMs) => {
-          $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+          if (scanToken === activeScanToken) {
+            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+          }
         });
+        if (scanToken !== activeScanToken) return;
 
         const products = Array.isArray(data?.products) ? data.products : [];
         const pageInfo = data?.pageInfo || {};
@@ -1657,25 +1663,31 @@
         SDS.ui.updateDynamicFacets(state);
         SDS.ui.render(state, { appendOnly: !reset || i > 0 });
 
-        if (i < count - 1 && state.hasMore && !state.stopRequested) {
+        if (i < count - 1 && state.hasMore && !state.stopRequested && scanToken === activeScanToken) {
           await SDS.api.sleep(320);
         }
       }
 
-      $('dp-progress').textContent = state.stopRequested
-        ? `Durduruldu. Toplam ${state.items.length} ürün.`
-        : `Tamamlandı. Toplam ${state.items.length} ürün yüklendi.`;
+      if (scanToken === activeScanToken) {
+        $('dp-progress').textContent = state.stopRequested
+          ? `Durduruldu. Toplam ${state.items.length} ürün.`
+          : `Tamamlandı. Toplam ${state.items.length} ürün yüklendi.`;
+      }
     } catch (err) {
-      $('dp-progress').textContent = err.message === 'RATE_LIMIT'
-        ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+200 Ürün" ile devam edebilirsin.'
-        : `Hata: ${err.message}`;
+      if (scanToken === activeScanToken) {
+        $('dp-progress').textContent = err.message === 'RATE_LIMIT'
+          ? 'Hız limiti (429) aşıldı. Birkaç saniye bekleyip "+200 Ürün" ile devam edebilirsin.'
+          : `Hata: ${err.message}`;
+      }
     } finally {
-      setScanningUI(false, $('dp-progress').textContent);
+      if (scanToken === activeScanToken) {
+        setScanningUI(false, $('dp-progress').textContent);
+      }
     }
   }
 
   async function loadSlicedScan() {
-    if (state.scanning) return;
+    const scanToken = ++activeScanToken;
     syncApiInputs();
     state.items = [];
     state.seenIds.clear();
@@ -1696,14 +1708,17 @@
     let firstSliceBatch = true;
     try {
       for (const [minP, maxP] of slices) {
-        if (state.stopRequested) break;
+        if (state.stopRequested || scanToken !== activeScanToken) break;
         const sliceApi = { ...state.api, minPrice: minP, maxPrice: maxP };
         for (let page = 0; page < 4; page++) {
-          if (state.stopRequested) break;
+          if (state.stopRequested || scanToken !== activeScanToken) break;
           $('dp-progress').textContent = `Dilim ${minP}-${maxP || '∞'} TL (Sayfa ${page + 1}/4)... (${state.items.length} ürün)`;
           const data = await SDS.api.fetchPage(sliceApi, page, (attempt, maxRetries, waitMs) => {
-            $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+            if (scanToken === activeScanToken) {
+              $('dp-progress').textContent = `Hız limiti (429): ${Math.round(waitMs / 1000)}sn bekleniyor... (${attempt}/${maxRetries})`;
+            }
           });
+          if (scanToken !== activeScanToken) return;
           const products = Array.isArray(data?.products) ? data.products : [];
           for (const raw of products) {
             if (!state.seenIds.has(raw.id)) {
@@ -1724,11 +1739,17 @@
           await SDS.api.sleep(320);
         }
       }
-      $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
+      if (scanToken === activeScanToken) {
+        $('dp-progress').textContent = `Dilimli tarama tamamlandı. Toplam ${state.items.length} benzersiz ürün.`;
+      }
     } catch (err) {
-      $('dp-progress').textContent = `Hata: ${err.message}`;
+      if (scanToken === activeScanToken) {
+        $('dp-progress').textContent = `Hata: ${err.message}`;
+      }
     } finally {
-      setScanningUI(false, $('dp-progress').textContent);
+      if (scanToken === activeScanToken) {
+        setScanningUI(false, $('dp-progress').textContent);
+      }
     }
   }
 
@@ -1890,6 +1911,33 @@
   });
   $('dp-sidebar-close').addEventListener('click', () => setMobileSidebar(false));
   $('dp-sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
+
+  $('dp-order').addEventListener('change', () => {
+    if (state.local.sort !== 'API') {
+      state.local.sort = 'API';
+      const localSortEl = $('dp-local-sort');
+      if (localSortEl) localSortEl.value = 'API';
+    }
+    syncApiInputs();
+    loadPages(3, true);
+  });
+
+  ['dp-cat', 'dp-cond'].forEach(id => {
+    $(id).addEventListener('change', () => {
+      syncApiInputs();
+      loadPages(3, true);
+    });
+  });
+
+  ['dp-minp', 'dp-maxp'].forEach(id => {
+    $(id).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        setMobileSidebar(false);
+        syncApiInputs();
+        loadPages(3, true);
+      }
+    });
+  });
 
   $('dp-search-btn').addEventListener('click', () => { syncApiInputs(); loadPages(3, true); });
   $('dp-apply-api').addEventListener('click', () => { setMobileSidebar(false); syncApiInputs(); loadPages(3, true); });
