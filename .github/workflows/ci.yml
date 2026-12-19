@@ -26,7 +26,16 @@ jobs:
           node-version: '20'
 
       - name: Run unit tests
-        run: node --test tests/analyzer.test.js
+        run: node --test tests/analyzer.test.js tests/storage-qr.test.js
+
+      - name: Syntax check source modules
+        run: |
+          node --check src/storage.js
+          node --check src/analyzer.js
+          node --check src/api.js
+          node --check src/qrcode.js
+          node --check src/ui.js
+          node --check content.js
 
       - name: Build Userscript
         run: node scripts/build-userscript.js

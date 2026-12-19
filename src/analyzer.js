@@ -7,22 +7,50 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+  const trLower = (s) => String(s ?? '').toLocaleLowerCase('tr-TR');
+
   function parseTRPrice(val) {
-    if (typeof val === 'number') return val;
+    if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? val : 0;
     if (!val) return 0;
-    const s = String(val).replace(/[^\d.,]/g, '');
+    const raw = String(val).trim();
+    if (/^-/.test(raw)) return 0;
+    const s = raw.replace(/[^\d.,]/g, '');
     if (!s) return 0;
-    // Handle dot-decimal format like "499.90" when no comma is present
-    if (!s.includes(',') && /^\d+\.\d{1,2}$/.test(s)) {
-      const n = parseFloat(s);
-      return Number.isFinite(n) ? n : 0;
+
+    const hasComma = s.includes(',');
+    const hasDot = s.includes('.');
+
+    let normalized = s;
+    if (hasComma && hasDot) {
+      // Last separator determines decimal mark: "1.250,50" (TR) vs "1,250.50" (US)
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+        normalized = s.replace(/\./g, '').replace(',', '.');
+      } else {
+        normalized = s.replace(/,/g, '');
+      }
+    } else if (hasComma) {
+      if (/^\d+,\d{1,2}$/.test(s)) {
+        normalized = s.replace(',', '.');
+      } else {
+        normalized = s.replace(/,/g, '');
+      }
+    } else if (hasDot) {
+      if (/^\d+\.\d{1,2}$/.test(s)) {
+        normalized = s;
+      } else if (/^\d+(?:\.\d{3})+\.\d{1,2}$/.test(s)) {
+        const lastDot = s.lastIndexOf('.');
+        normalized = s.slice(0, lastDot).replace(/\./g, '') + '.' + s.slice(lastDot + 1);
+      } else {
+        normalized = s.replace(/\./g, '');
+      }
     }
-    const n = parseFloat(s.replace(/\./g, '').replace(',', '.'));
-    return Number.isFinite(n) ? n : 0;
+
+    const n = parseFloat(normalized);
+    return Number.isFinite(n) && n > 0 ? n : 0;
   }
 
   function formatTL(num) {
-    return new Intl.NumberFormat('tr-TR').format(Math.round(num)) + ' TL';
+    return new Intl.NumberFormat('tr-TR').format(Math.round(Number(num) || 0)) + ' TL';
   }
 
   function slugifyTR(str) {
@@ -36,8 +64,8 @@
 
   function buildProductUrl(p) {
     const parts = [];
-    const brand = p.brand?.title || '';
-    if (brand && !/^di[gğ]er$/i.test(brand.trim())) parts.push(slugifyTR(brand));
+    const brand = (p.brand?.title || '').trim();
+    if (brand && !/^di[gğ]er$/i.test(trLower(brand))) parts.push(slugifyTR(brand));
     parts.push(slugifyTR(p.title || 'urun'));
     if (p.owner?.nickname) parts.push(slugifyTR(p.owner.nickname));
     parts.push(String(p.id));
@@ -57,14 +85,26 @@
     return names;
   }
 
+  const INACTIVE_YEAR_RE = /(?:^|[^\p{L}\p{N}])(y[ıi]l|years?)(?=$|[^\p{L}\p{N}])/u;
+  const INACTIVE_MONTH_RE = /(?:^|[^\p{L}\p{N}])(ay|months?)(?=$|[^\p{L}\p{N}])/u;
+  const INACTIVE_DAYS_RE = /(\d+)\s*(g[üu]n|days?)(?=$|[^\p{L}\p{N}])/u;
+
   function isInactiveSellerText(lastActive) {
     if (!lastActive) return false;
-    const s = String(lastActive).toLocaleLowerCase('tr-TR');
-    if (/\b(y[ıi]l|years?)\b/.test(s)) return true;
-    if (/\b(ay|months?)\b/.test(s)) return true;
-    const daysMatch = s.match(/(\d+)\s*(g[üu]n|days?)\b/);
+    const s = trLower(lastActive);
+    if (INACTIVE_YEAR_RE.test(s)) return true;
+    if (INACTIVE_MONTH_RE.test(s)) return true;
+    const daysMatch = s.match(INACTIVE_DAYS_RE);
     if (daysMatch && Number(daysMatch[1]) >= 30) return true;
     return false;
+  }
+
+  const MULTIBUY_RE = /çok\s*al|az\s*öde|\d+\s*al\s*\d+\s*öde|alana|sepette/u;
+  const SUSPICIOUS_RE = /(?:^|[^\p{L}\p{N}])((?:whatsapp|whatsap|watsap)\p{L}*|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}|[iı]ban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*tesl[iı]m|dm\s*(?:at\p{L}*|den|yaz\p{L}*)|[iı]nstagram\p{L}*)(?=$|[^\p{L}\p{N}])/u;
+  const FAST_SHIP_RE = /24|h[ıi]zl[ıi]|order_to_cargo/u;
+
+  function buildSearchHay(p) {
+    return trLower(`${p.title || ''} ${p.description || ''} ${p.brand?.title || ''}`);
   }
 
   function enrichProduct(p) {
@@ -75,16 +115,17 @@
     const discountPct = hasPriceDrop ? Math.round(((basePrice - discPrice) / basePrice) * 100) : 0;
 
     const promoLabel = p.promotionInfo?.discountLabel || '';
-    const isMultiBuy = /çok\s*al|az\s*öde|alana|sepette/i.test(promoLabel);
+    const promoLower = trLower(promoLabel);
+    const isMultiBuy = MULTIBUY_RE.test(promoLower);
     const isRealDiscount = hasPriceDrop && !isMultiBuy;
 
-    const textBlob = `${p.title || ''} ${p.description || ''}`;
-    const isSuspicious = /\b(whatsapp|whatsap|watsap|wp\s*[:\-]?\s*0?5\d{2}|05\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|iban|havale|eft|kap[ıi]da\s*[öo]deme|elden\s*teslim|dm\s*(at|den|yaz)|instagram)\b/i.test(textBlob);
+    const textLower = trLower(`${p.title || ''} ${p.description || ''}`);
+    const isSuspicious = SUSPICIOUS_RE.test(textLower);
 
     const lastActive = p.owner?.lastActiveDate || '';
     const colors = extractColorNames(p);
     const sellerBadges = Array.isArray(p.sellerBadges) ? p.sellerBadges : [];
-    const hasFastShip = sellerBadges.some(b => /24|h[ıi]zl[ıi]|ORDER_TO_CARGO/i.test(`${b?.name || ''} ${b?.type || ''}`));
+    const hasFastShip = sellerBadges.some(b => FAST_SHIP_RE.test(trLower(`${b?.name || ''} ${b?.type || ''}`)));
 
     return {
       ...p,
@@ -104,6 +145,7 @@
       _hasApprovedBid: Boolean(p.hasApprovedBid),
       _lastActive: lastActive,
       _colors: colors,
+      _searchHay: buildSearchHay(p),
       _dealScore: 0,
       _belowMedianPct: 0,
       _promoLabel: promoLabel,
@@ -118,10 +160,18 @@
     };
   }
 
+  const MIN_DEAL_PRICE_TL = 15;
+
+  function effectiveSingleUnitPrice(p) {
+    if (!p) return 0;
+    return p._isMultiBuy && p._basePrice > 0 ? p._basePrice : (p._finalPrice || 0);
+  }
+
   function computeDealScores(items) {
     const prices = items
-      .filter(p => p._finalPrice > 0 && !p.defected && !p._isSuspicious)
-      .map(p => p._finalPrice)
+      .filter(p => !p.defected && !p._isSuspicious)
+      .map(effectiveSingleUnitPrice)
+      .filter(price => price >= MIN_DEAL_PRICE_TL)
       .sort((a, b) => a - b);
 
     if (prices.length < 4) {
@@ -133,8 +183,15 @@
     const median = prices.length % 2 !== 0 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
 
     items.forEach(p => {
-      if (median > 0 && p._finalPrice > 0 && p._finalPrice < median && !p.defected && !p._isSuspicious) {
-        const belowPct = Math.round(((median - p._finalPrice) / median) * 100);
+      const unitPrice = effectiveSingleUnitPrice(p);
+      if (
+        median > 0 &&
+        unitPrice >= MIN_DEAL_PRICE_TL &&
+        unitPrice < median &&
+        !p.defected &&
+        !p._isSuspicious
+      ) {
+        const belowPct = Math.round(((median - unitPrice) / median) * 100);
         p._belowMedianPct = belowPct;
         p._dealScore = belowPct + (p._isRealDiscount ? 15 : 0) + (p._freeShip ? 5 : 0);
       } else {
@@ -168,19 +225,49 @@
     };
   }
 
+  function parseKeywordOrGroups(rawKeyword) {
+    const trimmed = trLower(rawKeyword).trim();
+    if (!trimmed) return [];
+    // Support '|' for OR groups, while spaces and commas require all tokens (AND)
+    return trimmed
+      .split('|')
+      .map(group => group.split(/[\s,]+/).map(t => t.trim()).filter(Boolean))
+      .filter(tokens => tokens.length > 0);
+  }
+
+  function resolveSavedSource(items, savedMap) {
+    const liveById = new Map();
+    items.forEach(p => liveById.set(p.id, p));
+    const merged = [];
+    savedMap.forEach((archived) => {
+      if (!archived || archived._archivedOnly) return;
+      const live = liveById.get(archived.id);
+      if (live) {
+        const baseline = archived._initialSavedPrice || archived._finalPrice;
+        if (baseline && live._finalPrice < baseline && !live._priceDroppedFrom) {
+          live._priceDroppedFrom = baseline;
+        }
+        merged.push(live);
+      } else {
+        merged.push(archived);
+      }
+    });
+    return merged;
+  }
+
   function filterAndSortItems(items, f, savedMap, blockedSellers) {
-    const kw = f.keyword.trim().toLocaleLowerCase('tr-TR');
-    const exList = f.exclude.split(',').map(s => s.trim().toLocaleLowerCase('tr-TR')).filter(Boolean);
+    const kwGroups = parseKeywordOrGroups(f.keyword || '');
+    const exList = String(f.exclude || '').split(',').map(s => trLower(s).trim()).filter(Boolean);
 
     const source = f.onlySaved
-      ? Array.from(savedMap.values()).filter(p => !p._archivedOnly)
+      ? resolveSavedSource(items, savedMap)
       : items;
 
     const out = source.filter(p => {
-      if (blockedSellers && p.owner?.nickname && blockedSellers.has(p.owner.nickname.toLowerCase())) {
+      if (blockedSellers && p.owner?.nickname && blockedSellers.has(trLower(p.owner.nickname))) {
         return false;
       }
-      if (f.minDiscount > 0 && p._discountPct < f.minDiscount) return false;
+      if (f.minDiscount > 0 && (p._discountPct || 0) < f.minDiscount) return false;
       if (f.onlyDiscounted && !p._hasPromo) return false;
       if (f.onlyRealDiscount && !p._isRealDiscount) return false;
       if (f.onlyFlash && !p.isFlashSale) return false;
@@ -202,23 +289,25 @@
       }
       if (f.size && (p.size?.title?.trim() || '') !== f.size) return false;
 
-      if (kw || exList.length) {
-        const hay = `${p.title || ''} ${p.description || ''} ${p.brand?.title || ''}`.toLocaleLowerCase('tr-TR');
-        if (kw && !hay.includes(kw)) return false;
+      if (kwGroups.length || exList.length) {
+        const hay = p._searchHay || buildSearchHay(p);
+        if (kwGroups.length && !kwGroups.some(tokens => tokens.every(tok => hay.includes(tok)))) {
+          return false;
+        }
         if (exList.some(ex => hay.includes(ex))) return false;
       }
       return true;
     });
 
     switch (f.sort) {
-      case 'DEAL_DESC': out.sort((a, b) => b._dealScore - a._dealScore || a._finalPrice - b._finalPrice); break;
-      case 'DISC_DESC': out.sort((a, b) => b._discountPct - a._discountPct || a._finalPrice - b._finalPrice); break;
-      case 'PRICE_ASC': out.sort((a, b) => a._finalPrice - b._finalPrice); break;
-      case 'PRICE_DESC': out.sort((a, b) => b._finalPrice - a._finalPrice); break;
-      case 'LIKES_DESC': out.sort((a, b) => b._likes - a._likes); break;
-      case 'BASKET_DESC': out.sort((a, b) => b._baskets - a._baskets); break;
-      case 'VIEWS_DESC': out.sort((a, b) => b._views - a._views); break;
-      case 'SCORE_DESC': out.sort((a, b) => b._score - a._score); break;
+      case 'DEAL_DESC': out.sort((a, b) => ((b._dealScore || 0) - (a._dealScore || 0)) || ((a._finalPrice || 0) - (b._finalPrice || 0))); break;
+      case 'DISC_DESC': out.sort((a, b) => ((b._discountPct || 0) - (a._discountPct || 0)) || ((a._finalPrice || 0) - (b._finalPrice || 0))); break;
+      case 'PRICE_ASC': out.sort((a, b) => (a._finalPrice || 0) - (b._finalPrice || 0)); break;
+      case 'PRICE_DESC': out.sort((a, b) => (b._finalPrice || 0) - (a._finalPrice || 0)); break;
+      case 'LIKES_DESC': out.sort((a, b) => (b._likes || 0) - (a._likes || 0)); break;
+      case 'BASKET_DESC': out.sort((a, b) => (b._baskets || 0) - (a._baskets || 0)); break;
+      case 'VIEWS_DESC': out.sort((a, b) => (b._views || 0) - (a._views || 0)); break;
+      case 'SCORE_DESC': out.sort((a, b) => (b._score || 0) - (a._score || 0)); break;
     }
     return out;
   }
@@ -240,6 +329,7 @@
 
   SDS.analyzer = {
     esc,
+    trLower,
     parseTRPrice,
     formatTL,
     slugifyTR,
