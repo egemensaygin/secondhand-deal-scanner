@@ -511,15 +511,30 @@
   });
 
   // Olay Dinleyicileri
-  fab.addEventListener('click', () => {
-    state.open = !state.open;
-    root.classList.toggle('open', state.open);
-    if (state.open) {
+  let prevHostOverflow = '';
+
+  function setScannerOpen(open) {
+    if (state.open === open) return;
+    state.open = open;
+    root.classList.toggle('open', open);
+    fab.classList.toggle('dp-fab-hidden', open);
+    if (open) {
+      prevHostOverflow = document.documentElement.style.overflow || '';
+      document.documentElement.style.overflow = 'hidden';
       checkForUpdate();
       if (state.items.length === 0) {
         loadPages(3, true);
       }
+    } else {
+      setMobileSidebar(false);
+      closeAutocomplete();
+      document.documentElement.style.overflow = prevHostOverflow;
+      fab.focus();
     }
+  }
+
+  fab.addEventListener('click', () => {
+    setScannerOpen(!state.open);
   });
 
   $('dp-update-btn').addEventListener('click', () => {
@@ -546,9 +561,7 @@
   setTimeout(checkForUpdate, 2500);
 
   $('dp-close-btn').addEventListener('click', () => {
-    setMobileSidebar(false);
-    state.open = false;
-    root.classList.remove('open');
+    setScannerOpen(false);
   });
 
   $('dp-favs-btn').addEventListener('click', () => {
@@ -595,11 +608,27 @@
     }
   }, { passive: true });
 
+  function hasPendingApiFilterChanges() {
+    return (
+      $('dp-cat').value !== state.api.categoryId ||
+      $('dp-cond').value !== state.api.condition ||
+      $('dp-minp').value.trim() !== state.api.minPrice ||
+      $('dp-maxp').value.trim() !== state.api.maxPrice
+    );
+  }
+
   $('dp-filter-toggle').addEventListener('click', () => {
     const isOpen = $('dp-sidebar')?.classList.contains('open');
     setMobileSidebar(!isOpen);
   });
-  $('dp-sidebar-close').addEventListener('click', () => setMobileSidebar(false));
+  $('dp-sidebar-close').addEventListener('click', () => {
+    const apiChanged = hasPendingApiFilterChanges();
+    setMobileSidebar(false);
+    if (apiChanged) {
+      syncApiInputs();
+      loadPages(3, true);
+    }
+  });
   $('dp-sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
 
   $('dp-order').addEventListener('change', () => {
@@ -829,7 +858,7 @@
     $(id).addEventListener('change', syncLocalInputs);
   });
 
-  $('dp-reset-local').addEventListener('click', () => {
+  function resetAllFilters(includeServer = false) {
     $('dp-mindisc').value = 0;
     ['dp-f-realdisc', 'dp-f-disc', 'dp-f-flash', 'dp-f-coupon', 'dp-f-minprice', 'dp-f-freeship', 'dp-f-bid', 'dp-f-noboost', 'dp-f-nodefect', 'dp-f-nosuspicious', 'dp-f-noinactive', 'dp-f-trusted', 'dp-f-verified', 'dp-f-saved']
       .forEach(id => { $(id).checked = false; });
@@ -837,10 +866,74 @@
     $('dp-kw').value = '';
     $('dp-ex').value = '';
     $('dp-local-sort').value = 'API';
+
+    if (includeServer) {
+      const serverWasActive = Boolean(state.api.categoryId || state.api.condition || state.api.minPrice || state.api.maxPrice);
+      $('dp-cat').value = '';
+      $('dp-cond').value = '';
+      $('dp-minp').value = '';
+      $('dp-maxp').value = '';
+      syncApiInputs();
+      syncLocalInputs();
+      if (serverWasActive) loadPages(3, true);
+      return;
+    }
+    syncLocalInputs();
+  }
+
+  $('dp-reset-local').addEventListener('click', () => resetAllFilters(true));
+
+  $('dp-chips-bar').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-chip-clear]');
+    if (!chip) return;
+    const key = chip.dataset.chipClear;
+    if (key === 'all') {
+      resetAllFilters(true);
+      return;
+    }
+    if (key === 'api:categoryId') { $('dp-cat').value = ''; syncApiInputs(); loadPages(3, true); return; }
+    if (key === 'api:condition') { $('dp-cond').value = ''; syncApiInputs(); loadPages(3, true); return; }
+    if (key === 'api:price') { $('dp-minp').value = ''; $('dp-maxp').value = ''; syncApiInputs(); loadPages(3, true); return; }
+
+    const checkboxMap = {
+      'local:onlyRealDiscount': 'dp-f-realdisc',
+      'local:onlyDiscounted': 'dp-f-disc',
+      'local:onlyFlash': 'dp-f-flash',
+      'local:onlyCoupon': 'dp-f-coupon',
+      'local:onlyMinPriceBadge': 'dp-f-minprice',
+      'local:onlyFreeShip': 'dp-f-freeship',
+      'local:onlyBiddable': 'dp-f-bid',
+      'local:onlyTrustedSeller': 'dp-f-trusted',
+      'local:onlyVerifiedOrVideo': 'dp-f-verified',
+      'local:hideBoosted': 'dp-f-noboost',
+      'local:hideDefected': 'dp-f-nodefect',
+      'local:hideSuspicious': 'dp-f-nosuspicious',
+      'local:hideInactive': 'dp-f-noinactive',
+      'local:onlySaved': 'dp-f-saved'
+    };
+    if (checkboxMap[key]) {
+      $(checkboxMap[key]).checked = false;
+    } else if (key === 'local:minDiscount') {
+      $('dp-mindisc').value = 0;
+    } else if (key === 'local:sort') {
+      $('dp-local-sort').value = 'API';
+    } else if (key === 'local:brand') {
+      $('dp-f-brand').value = '';
+    } else if (key === 'local:color') {
+      $('dp-f-color').value = '';
+    } else if (key === 'local:size') {
+      $('dp-f-size').value = '';
+    } else if (key === 'local:keyword') {
+      $('dp-kw').value = '';
+    } else if (key === 'local:exclude') {
+      $('dp-ex').value = '';
+    }
     syncLocalInputs();
   });
 
   $('dp-clear-blocked').addEventListener('click', () => {
+    if (!state.blockedSellers.size) return;
+    if (!confirm(`Gizlenen ${state.blockedSellers.size} satıcı engeli kaldırılsın mı?`)) return;
     state.blockedSellers.clear();
     SDS.storage.saveBlockedSellers(state.blockedSellers);
     SDS.ui.updateDynamicFacets(state);
@@ -861,10 +954,9 @@
     SDS.ui.updateDynamicFacets(state);
   });
 
-  $('dp-saved-searches').addEventListener('change', (e) => {
-    const idx = e.target.value;
-    if (idx === '') return;
-    const preset = state.savedSearches[Number(idx)];
+  function applySavedSearchByIndex(idxStr) {
+    if (idxStr === '') return;
+    const preset = state.savedSearches[Number(idxStr)];
     if (!preset) return;
     Object.assign(state.api, preset.api);
     Object.assign(state.local, preset.local);
@@ -893,13 +985,28 @@
     $('dp-kw').value = state.local.keyword || '';
     $('dp-ex').value = state.local.exclude || '';
     $('dp-local-sort').value = state.local.sort || 'API';
+    SDS.ui.updateDynamicFacets(state);
+    $('dp-f-brand').value = state.local.brand || '';
+    $('dp-f-color').value = state.local.color || '';
+    $('dp-f-size').value = state.local.size || '';
+    $('dp-saved-searches').value = idxStr;
     setMobileSidebar(false);
     loadPages(3, true);
+  }
+
+  $('dp-saved-searches').addEventListener('change', (e) => {
+    applySavedSearchByIndex(e.target.value);
+  });
+
+  $('dp-load-search-btn').addEventListener('click', () => {
+    applySavedSearchByIndex($('dp-saved-searches').value);
   });
 
   $('dp-del-search-btn').addEventListener('click', () => {
     const sel = $('dp-saved-searches');
     if (sel.value === '') return;
+    const preset = state.savedSearches[Number(sel.value)];
+    if (!confirm(`"${preset?.name || 'Seçili arama'}" kaydı silinsin mi?`)) return;
     state.savedSearches.splice(Number(sel.value), 1);
     SDS.storage.saveSavedSearches(state.savedSearches);
     sel.value = '';
@@ -961,6 +1068,19 @@
   }
 
   $('dp-grid').addEventListener('click', (e) => {
+    const emptyReset = e.target.closest('[data-empty-reset]');
+    if (emptyReset) {
+      resetAllFilters(true);
+      return;
+    }
+    const sortTh = e.target.closest('[data-th-sort]');
+    if (sortTh) {
+      const nextSort = sortTh.dataset.thSort || 'API';
+      state.local.sort = nextSort;
+      $('dp-local-sort').value = nextSort;
+      SDS.ui.render(state);
+      return;
+    }
     const blockBtn = e.target.closest('[data-block]');
     if (blockBtn) {
       e.stopPropagation();
@@ -980,6 +1100,16 @@
     const openEl = e.target.closest('[data-open]');
     if (openEl) {
       openProductModal(Number(openEl.dataset.open));
+    }
+  });
+
+  $('dp-grid').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const openEl = e.target.closest('[data-open]');
+      if (openEl && !e.target.closest('button, a')) {
+        e.preventDefault();
+        openProductModal(Number(openEl.dataset.open));
+      }
     }
   });
 
@@ -1087,14 +1217,27 @@
   attachSwipe('dp-modal');
   attachSwipe('dp-lightbox');
 
+  function stepModalListing(delta) {
+    if (!state.modalItem) return;
+    const list = SDS.ui.getFilteredList();
+    const idx = list.findIndex(x => x.id === state.modalItem.id);
+    const next = list[idx + delta];
+    if (next) {
+      openProductModal(next.id);
+      $('dp-modal').scrollTop = 0;
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
     if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
       if (e.key === 'ArrowRight') {
-        stepModalImage(1);
+        if (e.shiftKey) stepModalListing(1);
+        else stepModalImage(1);
         return;
       }
       if (e.key === 'ArrowLeft') {
-        stepModalImage(-1);
+        if (e.shiftKey) stepModalListing(-1);
+        else stepModalImage(-1);
         return;
       }
     }
@@ -1108,8 +1251,7 @@
       } else if ($('dp-sidebar')?.classList.contains('open')) {
         setMobileSidebar(false);
       } else if (state.open) {
-        state.open = false;
-        root.classList.remove('open');
+        setScannerOpen(false);
       }
     }
   });
