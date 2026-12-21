@@ -105,7 +105,7 @@
           <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">v2.0.0</span></div>
           <button id="dp-update-btn" type="button" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut"></button>
           <button id="dp-expand-top" type="button" class="dp-btn dp-expand-btn" title="Arama çubuğunu göster" aria-label="Arama çubuğunu göster">${ICONS.search}</button>
-          <button id="dp-favs-btn" type="button" class="dp-btn dp-favs-btn" title="Kaydedilen İlanlar">${ICONS.bookmark}<span class="dp-hide-xs">Favoriler</span> (<b id="dp-favs-count">0</b>)</button>
+          <button id="dp-favs-btn" type="button" class="dp-btn dp-favs-btn" title="Kaydedilen İlanlar">${ICONS.bookmark}<span class="dp-hide-xs">Favoriler</span><span class="dp-favs-pill" id="dp-favs-count">0</span></button>
           <button id="dp-filter-toggle" type="button" class="dp-btn dp-mobile-only" aria-label="Filtreler">${ICONS.sliders}<span class="dp-hide-xxs">Filtre</span></button>
           <button id="dp-close-btn" type="button" class="dp-btn" aria-label="Paneli kapat">${ICONS.close}<span class="dp-hide-xs">Kapat</span></button>
         </div>
@@ -360,9 +360,11 @@
           </div>
           <div class="dp-seller-row">
             <span class="dp-seller-info">
-              ${sellerTags.join('')}
-              <span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
-              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+              <span class="dp-seller-text">
+                ${sellerTags.join('')}
+                <span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
+                ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+              </span>
               ${p.owner?.nickname ? `<button type="button" class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Bu satıcıyı gizle" aria-label="Satıcıyı gizle">×</button>` : ''}
             </span>
             <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlan ${ICONS.ext}</a>
@@ -403,11 +405,19 @@
         </td>
         <td>${discCell}</td>
         <td>${p._belowMedianPct >= 25 ? `-%${p._belowMedianPct}` : '—'}</td>
-        <td style="white-space:nowrap;color:#6b7280;">${ICONS.heart} ${p._likes} &nbsp; ${ICONS.bag} ${p._baskets} &nbsp; ${ICONS.eye} ${p._views}</td>
+        <td>
+          <div class="dp-table-metrics">
+            <span title="Beğeni">${ICONS.heart}<span>${p._likes}</span></span>
+            <span title="Sepette">${ICONS.bag}<span>${p._baskets}</span></span>
+            <span title="Görüntülenme">${ICONS.eye}<span>${p._views}</span></span>
+          </div>
+        </td>
         <td style="color:#4b5563;white-space:nowrap;">
           <span class="dp-seller-info">
-            ${sellerTag}<span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
-            ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+            <span class="dp-seller-text">
+              ${sellerTag}<span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
+              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+            </span>
             ${p.owner?.nickname ? `<button type="button" class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Bu satıcıyı gizle" aria-label="Satıcıyı gizle">×</button>` : ''}
           </span>
         </td>

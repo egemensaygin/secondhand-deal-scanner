@@ -96,6 +96,26 @@ test('computeDealScores ignores <= 15 TL placeholders and uses basePrice for mul
   assert.ok(items[4]._dealScore >= 50);
 });
 
+test('computeDealScores isolates category medians on heterogeneous mixed feeds', () => {
+  // Mixed homepage feed: 1 cheap book (350 TL) + 4 iPhones (20000 TL) + 2 other categories
+  const mixed = [
+    analyzer.enrichProduct({ id: 70, title: 'Roman Kitap', price: 350, category: { id: 1, title: 'Kitap' } }),
+    analyzer.enrichProduct({ id: 71, title: 'iPhone 15 A', price: 20000, category: { id: 2, title: 'Telefon' } }),
+    analyzer.enrichProduct({ id: 72, title: 'iPhone 15 B', price: 20000, category: { id: 2, title: 'Telefon' } }),
+    analyzer.enrichProduct({ id: 73, title: 'iPhone 15 C', price: 20000, category: { id: 2, title: 'Telefon' } }),
+    analyzer.enrichProduct({ id: 74, title: 'iPhone 15 Fırsat', price: 12000, category: { id: 2, title: 'Telefon' } }),
+    analyzer.enrichProduct({ id: 75, title: 'PS5 Konsol', price: 18000, category: { id: 3, title: 'Oyun' } }),
+    analyzer.enrichProduct({ id: 76, title: 'Bebek Arabası', price: 9000, category: { id: 4, title: 'Bebek' } })
+  ];
+  analyzer.computeDealScores(mixed);
+  // Book has no 4+ book peers in this mixed feed -> must NOT get a fake 98% below-median deal badge!
+  assert.equal(mixed[0]._belowMedianPct, 0);
+  assert.equal(mixed[0]._dealScore, 0);
+  // Discounted iPhone DOES have 4+ phone peers (median 20000) -> gets real 40% below-median score
+  assert.equal(mixed[4]._belowMedianPct, 40);
+  assert.ok(mixed[4]._dealScore >= 40);
+});
+
 test('isNewerVersion compares semantic versions accurately', () => {
   assert.equal(analyzer.isNewerVersion('1.5.2', '1.5.3'), true);
   assert.equal(analyzer.isNewerVersion('1.5.9', '1.5.10'), true);

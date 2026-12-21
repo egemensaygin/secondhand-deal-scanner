@@ -167,31 +167,73 @@
     return p._isMultiBuy && p._basePrice > 0 ? p._basePrice : (p._finalPrice || 0);
   }
 
-  function computeDealScores(items) {
-    const prices = items
-      .filter(p => !p.defected && !p._isSuspicious)
-      .map(effectiveSingleUnitPrice)
-      .filter(price => price >= MIN_DEAL_PRICE_TL)
-      .sort((a, b) => a - b);
+  function calcMedian(sorted) {
+    if (!sorted.length) return 0;
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
 
-    if (prices.length < 4) {
+  function extractCategoryKey(p) {
+    if (p?.category?.id) return `cat:${p.category.id}`;
+    if (p?.category?.title) return `cat:${trLower(p.category.title).trim()}`;
+    if (Array.isArray(p?.categories) && p.categories.length) {
+      const leaf = p.categories[p.categories.length - 1];
+      if (leaf?.id) return `cat:${leaf.id}`;
+      if (leaf?.title) return `cat:${trLower(leaf.title).trim()}`;
+    }
+    return '';
+  }
+
+  function computeDealScores(items) {
+    const valid = items.filter(p => !p.defected && !p._isSuspicious && effectiveSingleUnitPrice(p) >= MIN_DEAL_PRICE_TL);
+    if (valid.length < 4) {
       items.forEach(p => { p._dealScore = 0; p._belowMedianPct = 0; });
       return 0;
     }
 
-    const mid = Math.floor(prices.length / 2);
-    const median = prices.length % 2 !== 0 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+    const globalPrices = valid.map(effectiveSingleUnitPrice).sort((a, b) => a - b);
+    const globalMedian = calcMedian(globalPrices);
+
+    // Group by leaf category when category data exists so mixed homepage feeds
+    // (e.g. books + iPhones) never compare a book against an iPhone median.
+    const byCategory = new Map();
+    let categorizedCount = 0;
+    valid.forEach(p => {
+      const key = extractCategoryKey(p);
+      if (!key) return;
+      categorizedCount++;
+      if (!byCategory.has(key)) byCategory.set(key, []);
+      byCategory.get(key).push(effectiveSingleUnitPrice(p));
+    });
+
+    const isHeterogeneousFeed = byCategory.size >= 4 && categorizedCount >= Math.ceil(valid.length * 0.5);
+    const categoryMedians = new Map();
+    byCategory.forEach((arr, key) => {
+      if (arr.length >= 4) {
+        arr.sort((a, b) => a - b);
+        categoryMedians.set(key, calcMedian(arr));
+      }
+    });
 
     items.forEach(p => {
       const unitPrice = effectiveSingleUnitPrice(p);
+      const catKey = extractCategoryKey(p);
+      let refMedian = globalMedian;
+      if (catKey && categoryMedians.has(catKey)) {
+        refMedian = categoryMedians.get(catKey);
+      } else if (isHeterogeneousFeed) {
+        // Mixed multi-category feed without at least 4 peers in the same category: skip false badge
+        refMedian = 0;
+      }
+
       if (
-        median > 0 &&
+        refMedian > 0 &&
         unitPrice >= MIN_DEAL_PRICE_TL &&
-        unitPrice < median &&
+        unitPrice < refMedian &&
         !p.defected &&
         !p._isSuspicious
       ) {
-        const belowPct = Math.round(((median - unitPrice) / median) * 100);
+        const belowPct = Math.round(((refMedian - unitPrice) / refMedian) * 100);
         p._belowMedianPct = belowPct;
         p._dealScore = belowPct + (p._isRealDiscount ? 15 : 0) + (p._freeShip ? 5 : 0);
       } else {
@@ -200,7 +242,7 @@
       }
     });
 
-    return median;
+    return globalMedian;
   }
 
   function extractFacets(items) {

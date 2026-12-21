@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Secondhand Deal Scanner (Unofficial)
 // @namespace    https://github.com/egemensaygin/secondhand-deal-scanner
-// @version      2.0.0
+// @version      2.0.1
 // @description  Unofficial browser extension for advanced deal, discount, and listing filtering on secondhand marketplaces.
 // @author       egemensaygin
 // @license      MIT
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   window.__SDS_USERSCRIPT = true;
-  window.__SDS_VERSION = '2.0.0';
+  window.__SDS_VERSION = '2.0.1';
   document.getElementById('dp-style')?.remove();
   const styleEl = document.createElement('style');
   styleEl.id = 'dp-style';
@@ -63,7 +63,7 @@
 }
 
 .dp-ico {
-  width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.65;
+  display: inline-block; width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.65;
   fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: -2px;
 }
 .dp-ico-sm { width: 12.5px; height: 12.5px; stroke-width: 1.6; vertical-align: -1.5px; }
@@ -112,6 +112,15 @@
   background: #111827 !important; border-color: #111827 !important; color: #ffffff !important;
 }
 .dp-favs-btn { border-color: #e5e7eb; background: #ffffff; color: #111827; }
+.dp-favs-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 17px; padding: 0 5px; border-radius: 999px;
+  background: #f3f4f6; color: #374151; font-size: 11px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dp-favs-active .dp-favs-pill {
+  background: rgba(255,255,255,.18); color: #ffffff;
+}
 .dp-update-btn {
   background: #111827; border-color: #111827; color: #ffffff;
   font-size: 11.5px; padding: 5px 10px; border-radius: 999px;
@@ -257,18 +266,21 @@
   color: #6b7280; padding-top: 7px; border-top: 1px solid #f3f4f6; margin-top: 4px; gap: 6px;
 }
 .dp-seller-info {
+  min-width: 0; flex: 1;
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.dp-seller-text {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  display: inline-flex; align-items: center; gap: 4px;
 }
 .dp-tag-mini {
   font-size: 9.5px; font-weight: 600; color: #374151; background: #f3f4f6;
-  border: 1px solid #e5e7eb; padding: 0 4px; border-radius: 3px;
+  border: 1px solid #e5e7eb; padding: 0 4px; border-radius: 3px; margin-right: 3px;
 }
 .dp-active-lbl { font-size: 10.5px; color: #9ca3af; }
 .dp-active-lbl.inactive { color: #92400e; }
 .dp-block-btn {
   background: none; border: none; color: #6b7280; cursor: pointer; font-size: 13px;
-  line-height: 1; padding: 3px 6px; border-radius: 4px; flex-shrink: 0; margin: 0;
+  line-height: 1; padding: 3px 5px; border-radius: 4px; flex-shrink: 0; margin: 0;
 }
 .dp-block-btn:hover { color: #b91c1c; background: #fef2f2; }
 .dp-card-link {
@@ -388,7 +400,14 @@
 .dp-table th.is-sorted { color: #111827; }
 .dp-table td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
 .dp-table tr:hover td { background: #fafafa; }
-.dp-table-thumb { width: 40px; height: 48px; object-fit: cover; border-radius: 5px; cursor: pointer; background: #f3f4f6; }
+.dp-table-thumb { width: 40px; height: 48px; object-fit: cover; border-radius: 5px; cursor: pointer; background: #f3f4f6; display: block; }
+.dp-table-metrics {
+  display: inline-flex; align-items: center; gap: 10px;
+  white-space: nowrap; color: #6b7280; font-size: 12px;
+}
+.dp-table-metrics > span {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
 
 .dp-qr-box {
   display: flex; align-items: center; gap: 12px; background: #fafafa; border: 1px solid #e5e7eb;
@@ -514,7 +533,8 @@
   .dp-search-row .dp-btn { padding: 0 12px; height: 34px; font-size: 12px; flex-shrink: 0; }
   .dp-topbar-actions {
     display: flex; align-items: center; gap: 5px; width: 100%;
-    overflow-x: auto; padding-bottom: 1px; -webkit-overflow-scrolling: touch;
+    overflow-x: auto; padding-bottom: 1px; padding-right: 12px;
+    -webkit-overflow-scrolling: touch;
   }
   .dp-topbar-actions::-webkit-scrollbar { display: none; }
   .dp-topbar-actions .dp-btn, .dp-topbar-actions .dp-select {
@@ -563,6 +583,11 @@
   .dp-price-old { font-size: 11px; }
   .dp-metrics { font-size: 10.5px; gap: 8px; }
   .dp-seller-row { font-size: 10.5px; }
+  .dp-scroll-top {
+    left: 50%; right: auto; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: 36px; height: 36px;
+  }
 
   .dp-modal-bg { padding: 0; align-items: flex-end; }
   .dp-modal {
@@ -989,31 +1014,73 @@
     return p._isMultiBuy && p._basePrice > 0 ? p._basePrice : (p._finalPrice || 0);
   }
 
-  function computeDealScores(items) {
-    const prices = items
-      .filter(p => !p.defected && !p._isSuspicious)
-      .map(effectiveSingleUnitPrice)
-      .filter(price => price >= MIN_DEAL_PRICE_TL)
-      .sort((a, b) => a - b);
+  function calcMedian(sorted) {
+    if (!sorted.length) return 0;
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
 
-    if (prices.length < 4) {
+  function extractCategoryKey(p) {
+    if (p?.category?.id) return `cat:${p.category.id}`;
+    if (p?.category?.title) return `cat:${trLower(p.category.title).trim()}`;
+    if (Array.isArray(p?.categories) && p.categories.length) {
+      const leaf = p.categories[p.categories.length - 1];
+      if (leaf?.id) return `cat:${leaf.id}`;
+      if (leaf?.title) return `cat:${trLower(leaf.title).trim()}`;
+    }
+    return '';
+  }
+
+  function computeDealScores(items) {
+    const valid = items.filter(p => !p.defected && !p._isSuspicious && effectiveSingleUnitPrice(p) >= MIN_DEAL_PRICE_TL);
+    if (valid.length < 4) {
       items.forEach(p => { p._dealScore = 0; p._belowMedianPct = 0; });
       return 0;
     }
 
-    const mid = Math.floor(prices.length / 2);
-    const median = prices.length % 2 !== 0 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+    const globalPrices = valid.map(effectiveSingleUnitPrice).sort((a, b) => a - b);
+    const globalMedian = calcMedian(globalPrices);
+
+    // Group by leaf category when category data exists so mixed homepage feeds
+    // (e.g. books + iPhones) never compare a book against an iPhone median.
+    const byCategory = new Map();
+    let categorizedCount = 0;
+    valid.forEach(p => {
+      const key = extractCategoryKey(p);
+      if (!key) return;
+      categorizedCount++;
+      if (!byCategory.has(key)) byCategory.set(key, []);
+      byCategory.get(key).push(effectiveSingleUnitPrice(p));
+    });
+
+    const isHeterogeneousFeed = byCategory.size >= 4 && categorizedCount >= Math.ceil(valid.length * 0.5);
+    const categoryMedians = new Map();
+    byCategory.forEach((arr, key) => {
+      if (arr.length >= 4) {
+        arr.sort((a, b) => a - b);
+        categoryMedians.set(key, calcMedian(arr));
+      }
+    });
 
     items.forEach(p => {
       const unitPrice = effectiveSingleUnitPrice(p);
+      const catKey = extractCategoryKey(p);
+      let refMedian = globalMedian;
+      if (catKey && categoryMedians.has(catKey)) {
+        refMedian = categoryMedians.get(catKey);
+      } else if (isHeterogeneousFeed) {
+        // Mixed multi-category feed without at least 4 peers in the same category: skip false badge
+        refMedian = 0;
+      }
+
       if (
-        median > 0 &&
+        refMedian > 0 &&
         unitPrice >= MIN_DEAL_PRICE_TL &&
-        unitPrice < median &&
+        unitPrice < refMedian &&
         !p.defected &&
         !p._isSuspicious
       ) {
-        const belowPct = Math.round(((median - unitPrice) / median) * 100);
+        const belowPct = Math.round(((refMedian - unitPrice) / refMedian) * 100);
         p._belowMedianPct = belowPct;
         p._dealScore = belowPct + (p._isRealDiscount ? 15 : 0) + (p._freeShip ? 5 : 0);
       } else {
@@ -1022,7 +1089,7 @@
       }
     });
 
-    return median;
+    return globalMedian;
   }
 
   function extractFacets(items) {
@@ -1670,7 +1737,7 @@
           <div class="dp-brand">Deal Scanner <span id="dp-ver-badge">v2.0.0</span></div>
           <button id="dp-update-btn" type="button" class="dp-btn dp-update-btn" style="display:none;" title="Yeni sürüm mevcut"></button>
           <button id="dp-expand-top" type="button" class="dp-btn dp-expand-btn" title="Arama çubuğunu göster" aria-label="Arama çubuğunu göster">${ICONS.search}</button>
-          <button id="dp-favs-btn" type="button" class="dp-btn dp-favs-btn" title="Kaydedilen İlanlar">${ICONS.bookmark}<span class="dp-hide-xs">Favoriler</span> (<b id="dp-favs-count">0</b>)</button>
+          <button id="dp-favs-btn" type="button" class="dp-btn dp-favs-btn" title="Kaydedilen İlanlar">${ICONS.bookmark}<span class="dp-hide-xs">Favoriler</span><span class="dp-favs-pill" id="dp-favs-count">0</span></button>
           <button id="dp-filter-toggle" type="button" class="dp-btn dp-mobile-only" aria-label="Filtreler">${ICONS.sliders}<span class="dp-hide-xxs">Filtre</span></button>
           <button id="dp-close-btn" type="button" class="dp-btn" aria-label="Paneli kapat">${ICONS.close}<span class="dp-hide-xs">Kapat</span></button>
         </div>
@@ -1925,9 +1992,11 @@
           </div>
           <div class="dp-seller-row">
             <span class="dp-seller-info">
-              ${sellerTags.join('')}
-              <span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
-              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+              <span class="dp-seller-text">
+                ${sellerTags.join('')}
+                <span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
+                ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+              </span>
               ${p.owner?.nickname ? `<button type="button" class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Bu satıcıyı gizle" aria-label="Satıcıyı gizle">×</button>` : ''}
             </span>
             <a class="dp-card-link" href="${esc(p._url)}" target="_blank" rel="noopener">İlan ${ICONS.ext}</a>
@@ -1968,11 +2037,19 @@
         </td>
         <td>${discCell}</td>
         <td>${p._belowMedianPct >= 25 ? `-%${p._belowMedianPct}` : '—'}</td>
-        <td style="white-space:nowrap;color:#6b7280;">${ICONS.heart} ${p._likes} &nbsp; ${ICONS.bag} ${p._baskets} &nbsp; ${ICONS.eye} ${p._views}</td>
+        <td>
+          <div class="dp-table-metrics">
+            <span title="Beğeni">${ICONS.heart}<span>${p._likes}</span></span>
+            <span title="Sepette">${ICONS.bag}<span>${p._baskets}</span></span>
+            <span title="Görüntülenme">${ICONS.eye}<span>${p._views}</span></span>
+          </div>
+        </td>
         <td style="color:#4b5563;white-space:nowrap;">
           <span class="dp-seller-info">
-            ${sellerTag}<span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
-            ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+            <span class="dp-seller-text">
+              ${sellerTag}<span>@${esc(p.owner?.nickname || '-')}${p._score ? ` (${p._score})` : ''}</span>
+              ${p._lastActive ? `<span class="dp-active-lbl ${p._isInactiveSeller ? 'inactive' : ''}">· ${esc(p._lastActive)}</span>` : ''}
+            </span>
             ${p.owner?.nickname ? `<button type="button" class="dp-block-btn" data-block="${esc(p.owner.nickname)}" title="Bu satıcıyı gizle" aria-label="Satıcıyı gizle">×</button>` : ''}
           </span>
         </td>
@@ -2509,6 +2586,12 @@
     return;
   }
 
+  // Tear down any previously mounted instance (prevents duplicate global listeners / observer wars
+  // if both unpacked extension and userscript run on the same page).
+  if (typeof window.__SDS_CLEANUP === 'function') {
+    try { window.__SDS_CLEANUP(); } catch (_) {}
+  }
+
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -2565,7 +2648,7 @@
 
   const CURRENT_VERSION = window.__SDS_VERSION ||
     (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
-    '2.0.0';
+    '2.0.1';
   const verBadge = $('dp-ver-badge');
   if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
 
@@ -3001,16 +3084,20 @@
     }
   }
   window.addEventListener('popstate', syncFromUrlIfChanged);
-  ['pushState', 'replaceState'].forEach(method => {
-    const orig = history[method];
-    if (typeof orig === 'function') {
-      history[method] = function (...args) {
-        const ret = orig.apply(this, args);
-        syncFromUrlIfChanged();
-        return ret;
-      };
-    }
-  });
+  if (!window.__SDS_HISTORY_HOOKED) {
+    window.__SDS_HISTORY_HOOKED = true;
+    ['pushState', 'replaceState'].forEach(method => {
+      const orig = history[method];
+      if (typeof orig === 'function') {
+        history[method] = function (...args) {
+          const ret = orig.apply(this, args);
+          window.dispatchEvent(new CustomEvent('sds:urlchange'));
+          return ret;
+        };
+      }
+    });
+  }
+  window.addEventListener('sds:urlchange', syncFromUrlIfChanged);
 
   // Olay Dinleyicileri
   let prevHostOverflow = '';
@@ -3185,7 +3272,7 @@
     SDS.ui.render(state);
   });
 
-  $('dp-watch-btn').addEventListener('click', async () => {
+  $('dp-watch-btn').addEventListener('click', () => {
     const btn = $('dp-watch-btn');
     if (state.watchTimer) {
       clearInterval(state.watchTimer);
@@ -3196,8 +3283,13 @@
       return;
     }
 
+    // Request browser notification permission non-blockingly so iOS Safari or
+    // dismissed permission prompts never block the 60s live watcher from starting.
     if ('Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission();
+      try {
+        const p = Notification.requestPermission();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
     }
 
     syncApiInputs();
@@ -3309,9 +3401,20 @@
     loadPages(3, true);
   });
 
-  document.addEventListener('click', (e) => {
+  function onDocOutsideClick(e) {
     if (!e.target.closest('.dp-search-wrap')) {
       closeAutocomplete();
+    }
+  }
+  document.addEventListener('click', onDocOutsideClick);
+
+  // Native <input type="search"> clear ('×') button fires 'search' event when emptied
+  $('dp-q').addEventListener('search', () => {
+    const val = $('dp-q').value.trim();
+    if (val === '' && state.api.text.trim() !== '') {
+      closeAutocomplete();
+      syncApiInputs();
+      loadPages(3, true);
     }
   });
 
@@ -3730,8 +3833,8 @@
     }
   }
 
-  document.addEventListener('keydown', (e) => {
-    if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
+  function onGlobalKeyDown(e) {
+    if ($('dp-modal-bg')?.classList.contains('open') && state.modalItem) {
       if (e.key === 'ArrowRight') {
         if (e.shiftKey) stepModalListing(1);
         else stepModalImage(1);
@@ -3746,9 +3849,9 @@
     if (e.key === 'Escape') {
       if ($('dp-ac-list')?.classList.contains('open')) {
         closeAutocomplete();
-      } else if ($('dp-lightbox').classList.contains('open')) {
+      } else if ($('dp-lightbox')?.classList.contains('open')) {
         SDS.ui.closeLightbox(state);
-      } else if ($('dp-modal-bg').classList.contains('open')) {
+      } else if ($('dp-modal-bg')?.classList.contains('open')) {
         SDS.ui.closeModal(state);
       } else if ($('dp-sidebar')?.classList.contains('open')) {
         setMobileSidebar(false);
@@ -3756,7 +3859,22 @@
         setScannerOpen(false);
       }
     }
-  });
+  }
+  document.addEventListener('keydown', onGlobalKeyDown);
+
+  window.__SDS_CLEANUP = () => {
+    mountObserver.disconnect();
+    abortActiveScan();
+    if (detailAbort) { detailAbort.abort(); detailAbort = null; }
+    closeAutocomplete();
+    if (state.watchTimer) { clearInterval(state.watchTimer); state.watchTimer = null; }
+    if (progressClearTimer) { clearTimeout(progressClearTimer); progressClearTimer = null; }
+    if (state.open) document.documentElement.style.overflow = prevHostOverflow;
+    document.removeEventListener('click', onDocOutsideClick);
+    document.removeEventListener('keydown', onGlobalKeyDown);
+    window.removeEventListener('popstate', syncFromUrlIfChanged);
+    window.removeEventListener('sds:urlchange', syncFromUrlIfChanged);
+  };
 
   SDS.ui.updateFavsButton(state);
   SDS.ui.updateDynamicFacets(state);

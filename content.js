@@ -7,6 +7,12 @@
     return;
   }
 
+  // Tear down any previously mounted instance (prevents duplicate global listeners / observer wars
+  // if both unpacked extension and userscript run on the same page).
+  if (typeof window.__SDS_CLEANUP === 'function') {
+    try { window.__SDS_CLEANUP(); } catch (_) {}
+  }
+
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -63,7 +69,7 @@
 
   const CURRENT_VERSION = window.__SDS_VERSION ||
     (typeof chrome !== 'undefined' && chrome?.runtime?.getManifest?.()?.version) ||
-    '2.0.0';
+    '2.0.1';
   const verBadge = $('dp-ver-badge');
   if (verBadge) verBadge.textContent = `v${CURRENT_VERSION}`;
 
@@ -499,16 +505,20 @@
     }
   }
   window.addEventListener('popstate', syncFromUrlIfChanged);
-  ['pushState', 'replaceState'].forEach(method => {
-    const orig = history[method];
-    if (typeof orig === 'function') {
-      history[method] = function (...args) {
-        const ret = orig.apply(this, args);
-        syncFromUrlIfChanged();
-        return ret;
-      };
-    }
-  });
+  if (!window.__SDS_HISTORY_HOOKED) {
+    window.__SDS_HISTORY_HOOKED = true;
+    ['pushState', 'replaceState'].forEach(method => {
+      const orig = history[method];
+      if (typeof orig === 'function') {
+        history[method] = function (...args) {
+          const ret = orig.apply(this, args);
+          window.dispatchEvent(new CustomEvent('sds:urlchange'));
+          return ret;
+        };
+      }
+    });
+  }
+  window.addEventListener('sds:urlchange', syncFromUrlIfChanged);
 
   // Olay Dinleyicileri
   let prevHostOverflow = '';
@@ -683,7 +693,7 @@
     SDS.ui.render(state);
   });
 
-  $('dp-watch-btn').addEventListener('click', async () => {
+  $('dp-watch-btn').addEventListener('click', () => {
     const btn = $('dp-watch-btn');
     if (state.watchTimer) {
       clearInterval(state.watchTimer);
@@ -694,8 +704,13 @@
       return;
     }
 
+    // Request browser notification permission non-blockingly so iOS Safari or
+    // dismissed permission prompts never block the 60s live watcher from starting.
     if ('Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission();
+      try {
+        const p = Notification.requestPermission();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
     }
 
     syncApiInputs();
@@ -807,9 +822,20 @@
     loadPages(3, true);
   });
 
-  document.addEventListener('click', (e) => {
+  function onDocOutsideClick(e) {
     if (!e.target.closest('.dp-search-wrap')) {
       closeAutocomplete();
+    }
+  }
+  document.addEventListener('click', onDocOutsideClick);
+
+  // Native <input type="search"> clear ('×') button fires 'search' event when emptied
+  $('dp-q').addEventListener('search', () => {
+    const val = $('dp-q').value.trim();
+    if (val === '' && state.api.text.trim() !== '') {
+      closeAutocomplete();
+      syncApiInputs();
+      loadPages(3, true);
     }
   });
 
@@ -1228,8 +1254,8 @@
     }
   }
 
-  document.addEventListener('keydown', (e) => {
-    if ($('dp-modal-bg').classList.contains('open') && state.modalItem) {
+  function onGlobalKeyDown(e) {
+    if ($('dp-modal-bg')?.classList.contains('open') && state.modalItem) {
       if (e.key === 'ArrowRight') {
         if (e.shiftKey) stepModalListing(1);
         else stepModalImage(1);
@@ -1244,9 +1270,9 @@
     if (e.key === 'Escape') {
       if ($('dp-ac-list')?.classList.contains('open')) {
         closeAutocomplete();
-      } else if ($('dp-lightbox').classList.contains('open')) {
+      } else if ($('dp-lightbox')?.classList.contains('open')) {
         SDS.ui.closeLightbox(state);
-      } else if ($('dp-modal-bg').classList.contains('open')) {
+      } else if ($('dp-modal-bg')?.classList.contains('open')) {
         SDS.ui.closeModal(state);
       } else if ($('dp-sidebar')?.classList.contains('open')) {
         setMobileSidebar(false);
@@ -1254,7 +1280,22 @@
         setScannerOpen(false);
       }
     }
-  });
+  }
+  document.addEventListener('keydown', onGlobalKeyDown);
+
+  window.__SDS_CLEANUP = () => {
+    mountObserver.disconnect();
+    abortActiveScan();
+    if (detailAbort) { detailAbort.abort(); detailAbort = null; }
+    closeAutocomplete();
+    if (state.watchTimer) { clearInterval(state.watchTimer); state.watchTimer = null; }
+    if (progressClearTimer) { clearTimeout(progressClearTimer); progressClearTimer = null; }
+    if (state.open) document.documentElement.style.overflow = prevHostOverflow;
+    document.removeEventListener('click', onDocOutsideClick);
+    document.removeEventListener('keydown', onGlobalKeyDown);
+    window.removeEventListener('popstate', syncFromUrlIfChanged);
+    window.removeEventListener('sds:urlchange', syncFromUrlIfChanged);
+  };
 
   SDS.ui.updateFavsButton(state);
   SDS.ui.updateDynamicFacets(state);
